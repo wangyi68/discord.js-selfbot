@@ -1,7 +1,18 @@
 {
-  "name": "discord.js-selfbot-v13",
+  "name": "@wangyi68/discord.js-selfbot",
   "version": "3.7.1",
   "description": "An unofficial discord.js fork for creating selfbots",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/wangyi68/discord.js-selfbot.git"
+  },
+  "bugs": {
+    "url": "https://github.com/wangyi68/discord.js-selfbot/issues"
+  },
+  "homepage": "https://github.com/wangyi68/discord.js-selfbot#readme",
+  "publishConfig": {
+    "access": "public"
+  },
   "main": "./src/index.js",
   "types": "./typings/index.d.ts",
   "scripts": {

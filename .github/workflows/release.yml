@@ -2,16 +2,27 @@ name: Release
 
 on:
   push:
+    branches:
+      - main
     tags:
-      - '3*' # Trigger on version 3.x.x tags
+      - 'v*'
+  release:
+    types:
+      - published
   workflow_dispatch:
 
+concurrency:
+  group: release-publish
+  cancel-in-progress: false
+
 permissions:
-  id-token: write
   contents: read
+  packages: write
+  id-token: write
 
 jobs:
-  release:
+  publish-npm:
+    name: Publish to npmjs.com
     runs-on: ubuntu-latest
 
     steps:
@@ -24,26 +35,71 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
+          registry-url: 'https://registry.npmjs.org'
 
-      - name: Configure npm for publishing
-        run: |
-          echo "//registry.npmjs.org/:_authToken=${{ secrets.NPM_TOKEN }}" > ~/.npmrc
-
-      - name: Get current published version (if any)
-        id: current_version
-        run: |
-          version=$(npm view discord.js-selfbot-v13 version || echo "none")
-          echo "version=$version" >> $GITHUB_OUTPUT
-
-      - name: Deprecate previous version
-        if: steps.current_version.outputs.version != 'none'
-        run: |
-          echo "Deprecating version ${{ steps.current_version.outputs.version }}"
-          npm deprecate discord.js-selfbot-v13@${{ steps.current_version.outputs.version }} "Deprecated: Please use the latest version."
+      - name: Check version on npmjs.com
+        id: check
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          if [ -z "$NODE_AUTH_TOKEN" ]; then
+            echo "::warning::NPM_TOKEN secret is not set; skipping publish to npmjs.com."
+            echo "should_publish=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
 
-      - name: Publish to NPM
+          PKG_NAME=$(node -p "require('./package.json').name")
+          PKG_VERSION=$(node -p "require('./package.json').version")
+
+          if npm view "${PKG_NAME}@${PKG_VERSION}" version --registry=https://registry.npmjs.org > /dev/null 2>&1; then
+            echo "${PKG_NAME}@${PKG_VERSION} is already published on npmjs.com; skipping."
+            echo "should_publish=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "${PKG_NAME}@${PKG_VERSION} is not yet published on npmjs.com; will publish."
+            echo "should_publish=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Publish to npmjs.com
+        if: steps.check.outputs.should_publish == 'true'
         run: npm publish --provenance --access public
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+
+  publish-github-packages:
+    name: Publish to GitHub Packages
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Install Node.js v22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          registry-url: 'https://npm.pkg.github.com'
+          scope: '@wangyi68'
+
+      - name: Check version on GitHub Packages
+        id: check
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          PKG_NAME=$(node -p "require('./package.json').name")
+          PKG_VERSION=$(node -p "require('./package.json').version")
+
+          if npm view "${PKG_NAME}@${PKG_VERSION}" version --registry=https://npm.pkg.github.com > /dev/null 2>&1; then
+            echo "${PKG_NAME}@${PKG_VERSION} is already published on GitHub Packages; skipping."
+            echo "should_publish=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "${PKG_NAME}@${PKG_VERSION} is not yet published on GitHub Packages; will publish."
+            echo "should_publish=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Publish to GitHub Packages
+        if: steps.check.outputs.should_publish == 'true'
+        run: npm publish --access public
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
