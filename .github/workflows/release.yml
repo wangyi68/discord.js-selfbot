@@ -82,6 +82,9 @@ jobs:
           registry-url: 'https://npm.pkg.github.com'
           scope: '@wangyi68'
 
+      - name: Set GitHub Packages scope
+        run: npm pkg set name="@wangyi68/discord.js-selfbot"
+
       - name: Check version on GitHub Packages
         id: check
         env:
