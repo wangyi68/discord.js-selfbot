@@ -158,6 +158,17 @@ class DMChannel extends Channel {
   }
 
   /**
+   * Stop ringing the user's phone / PC (call)
+   * @param {?UserResolvable[]} [recipients] Array of recipients to stop ringing
+   * @returns {Promise<void>}
+   */
+  stopRinging(recipients) {
+    return this.client.api.channels(this.id).call['stop-ringing'].post({
+      data: recipients ? { recipients: recipients.map(r => this.client.users.resolveId(r)).filter(Boolean) } : {},
+    });
+  }
+
+  /**
    * The user in this voice-based channel
    * @type {Collection<Snowflake, User>}
    * @readonly

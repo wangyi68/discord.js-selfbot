@@ -229,17 +229,51 @@ class GuildMemberManager extends CachedManager {
   /**
    * Options used for searching guild members.
    * @typedef {Object} GuildSearchMembersOptions
-   * @property {string} query Filter members whose username or nickname start with this query
+   * @property {string} [query] Filter members whose username or nickname start with this query
    * @property {number} [limit=1] Maximum number of members to search
    * @property {boolean} [cache=true] Whether or not to cache the fetched member(s)
+   * @property {Object} [andQuery] Structured AND filter object for `POST /guilds/:id/members-search`
+   * @property {Object} [orQuery] Structured OR filter object for `POST /guilds/:id/members-search`
+   * @property {number} [sort] Sort order for `POST /guilds/:id/members-search`
+   * @property {Object} [after] Pagination cursor object for `POST /guilds/:id/members-search`
+   * @property {Object} [before] Pagination cursor object for `POST /guilds/:id/members-search`
    */
 
   /**
-   * Searches for members in the guild based on a query.
-   * @param {GuildSearchMembersOptions} options Options for searching members
+   * Searches for members in the guild based on a query or structured filters.
+   * Uses `POST /guilds/:id/members-search` when structured filters (`andQuery`, `orQuery`, `sort`, `after`, `before`)
+   * are provided, otherwise uses the legacy `GET /guilds/:id/members/search` endpoint for backward compatibility.
+   * @param {GuildSearchMembersOptions} [options={}] Options for searching members
    * @returns {Promise<Collection<Snowflake, GuildMember>>}
    */
-  async search({ query, limit = 1, cache = true } = {}) {
+  async search({ query, limit = 1, cache = true, andQuery, orQuery, sort, after, before } = {}) {
+    if (
+      andQuery !== undefined ||
+      orQuery !== undefined ||
+      sort !== undefined ||
+      after !== undefined ||
+      before !== undefined
+    ) {
+      const payload = { limit };
+      if (andQuery !== undefined) payload.and_query = andQuery;
+      if (orQuery !== undefined) payload.or_query = orQuery;
+      if (sort !== undefined) payload.sort = sort;
+      if (after !== undefined) payload.after = after;
+      if (before !== undefined) payload.before = before;
+      if (query !== undefined) {
+        payload.or_query = {
+          ...payload.or_query,
+          usernames: { or_query: [query] },
+        };
+      }
+      const data = await this.client.api.guilds(this.guild.id)['members-search'].post({ data: payload });
+      const members = data?.members ?? [];
+      return members.reduce((col, entry) => {
+        const member = entry?.member ?? entry;
+        if (member?.user?.id) col.set(member.user.id, this._add(member, cache));
+        return col;
+      }, new Collection());
+    }
     const data = await this.client.api.guilds(this.guild.id).members.search.get({ query: { query, limit } });
     return data.reduce((col, member) => col.set(member.user.id, this._add(member, cache)), new Collection());
   }
@@ -304,7 +338,7 @@ class GuildMemberManager extends CachedManager {
     let endpoint = this.client.api.guilds(this.guild.id);
     if (id === this.client.user.id) {
       const keys = Object.keys(data);
-      if (keys.length === 1 && ['nick', 'avatar', 'banner', 'bio'].includes(keys[0])) {
+      if (keys.length > 0 && keys.every(k => ['nick', 'avatar', 'banner', 'bio'].includes(k))) {
         endpoint = endpoint.members('@me');
       } else {
         endpoint = endpoint.members(id);

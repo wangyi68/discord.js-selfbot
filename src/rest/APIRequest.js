@@ -1,12 +1,8 @@
 'use strict';
 
-const Buffer = require('node:buffer').Buffer;
+const { Blob, Buffer } = require('node:buffer');
 const { setTimeout } = require('node:timers');
-const { FormData, buildConnector, Client, ProxyAgent } = require('undici');
-const { ciphers } = require('../util/Constants');
-const Util = require('../util/Util');
-
-let agent = null;
+const { FormData } = require('undici');
 
 class APIRequest {
   constructor(rest, method, path, options) {
@@ -31,20 +27,8 @@ class APIRequest {
     this.path = `${path}${queryString && `?${queryString}`}`;
   }
 
-  make(captchaKey, captchaRqToken) {
-    if (!agent) {
-      const r_ = Util.checkUndiciProxyAgent(this.client.options.http.agent);
-      if (!r_) {
-        agent = new Client('https://discord.com', {
-          connect: buildConnector({ ciphers: ciphers.join(':') }),
-        });
-      } else {
-        agent = new ProxyAgent({
-          ...r_,
-          ciphers: ciphers.join(':'),
-        });
-      }
-    }
+  async make(captchaKey, captchaRqToken, captchaSessionId) {
+    const agent = this.rest.getAgent();
 
     const API =
       this.options.versioned === false
@@ -52,12 +36,20 @@ class APIRequest {
         : `${this.client.options.http.api}/v${this.client.options.http.version}`;
     const url = API + this.path;
 
+    let origin = 'https://discord.com';
+    try {
+      origin = new URL(this.client.options.http.api).origin;
+    } catch {
+      // Fallback to default Discord origin
+    }
+    const chromeMajor = this.fullUserAgent?.match(/Chrome\/(\d+)/)?.[1] ?? '148';
+
     let headers = {
       accept: '*/*',
       'accept-language': 'en-US',
       priority: 'u=1, i',
-      referer: 'https://discord.com/channels/@me',
-      'sec-ch-ua': '"Not:A-Brand";v="24", "Chromium";v="134"',
+      referer: `${origin}/channels/@me`,
+      'sec-ch-ua': `"Not:A-Brand";v="24", "Chromium";v="${chromeMajor}"`,
       'sec-ch-ua-mobile': '?0',
       'sec-ch-ua-platform': '"Windows"',
       'sec-fetch-dest': 'empty',
@@ -65,10 +57,10 @@ class APIRequest {
       'sec-fetch-site': 'same-origin',
       'x-discord-locale': 'en-US',
       'x-discord-timezone': Intl.DateTimeFormat().resolvedOptions().timeZone,
-      'x-super-properties': `${Buffer.from(JSON.stringify(this.client.options.ws.properties), 'ascii').toString(
+      'x-super-properties': `${Buffer.from(JSON.stringify(this.client.options.ws.properties), 'utf8').toString(
         'base64',
       )}`,
-      origin: 'https://discord.com',
+      origin,
       'x-debug-options': 'bugReporterEnabled',
       ...this.client.options.http.headers,
       'User-Agent': this.fullUserAgent,
@@ -102,19 +94,32 @@ class APIRequest {
     // Captcha
     if (captchaKey && typeof captchaKey == 'string') headers['X-Captcha-Key'] = captchaKey;
     if (captchaRqToken && typeof captchaRqToken == 'string') headers['X-Captcha-Rqtoken'] = captchaRqToken;
+    if (captchaSessionId && typeof captchaSessionId == 'string') headers['X-Captcha-Session-Id'] = captchaSessionId;
 
     let body;
     if (this.options.files?.length) {
       body = new FormData();
       for (const [index, file] of this.options.files.entries()) {
-        // Why undici#FormData doesn't support file stream?
-        // Hacky way to support file stream
-        if (file?.file) {
-          body.set(file.key ?? `files[${index}]`, {
-            [Symbol.toStringTag]: 'File',
-            name: file.name,
-            stream: () => file.file,
-          });
+        if (!file?.file) continue;
+        const key = file.key ?? `files[${index}]`;
+        if (file.file instanceof Blob) {
+          body.set(key, file.file, file.name);
+        } else if (
+          Buffer.isBuffer(file.file) ||
+          ArrayBuffer.isView(file.file) ||
+          file.file instanceof ArrayBuffer ||
+          typeof file.file === 'string'
+        ) {
+          body.set(key, new Blob([file.file]), file.name);
+        } else if (typeof file.file[Symbol.asyncIterator] === 'function') {
+          const chunks = [];
+          // eslint-disable-next-line no-await-in-loop
+          for await (const chunk of file.file) {
+            chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
+          }
+          body.set(key, new Blob([Buffer.concat(chunks)]), file.name);
+        } else {
+          body.set(key, new Blob([file.file]), file.name);
         }
       }
       if (typeof this.options.data !== 'undefined') {

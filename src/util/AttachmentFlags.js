@@ -3,7 +3,7 @@
 const BitField = require('./BitField');
 
 /**
- * Data structure that makes it easy to interact with an {@link GuildMember#flags} bitfield.
+ * Data structure that makes it easy to interact with a {@link MessageAttachment#flags} bitfield.
  * @extends {BitField}
  */
 class AttachmentFlags extends BitField {}
@@ -17,13 +17,27 @@ class AttachmentFlags extends BitField {}
 
 /* eslint-disable max-len */
 /**
- * Numeric guild member flags. All available properties:
+ * Numeric attachment flags. All available properties:
+ * * `IS_CLIP`
+ * * `IS_THUMBNAIL`
  * * `IS_REMIX`
+ * * `IS_SPOILER`
+ * * `CONTAINS_EXPLICIT_CONTENT`
+ * * `IS_ANIMATED`
+ * * `CONTAINS_GORE_CONTENT`
+ * * `CONTAINS_SELF_HARM_CONTENT`
  * @type {Object}
  * @see {@link https://discord.com/developers/docs/resources/channel#attachment-object-attachment-structure-attachment-flags}
  */
 AttachmentFlags.FLAGS = {
+  IS_CLIP: 1 << 0,
+  IS_THUMBNAIL: 1 << 1,
   IS_REMIX: 1 << 2,
+  IS_SPOILER: 1 << 3,
+  CONTAINS_EXPLICIT_CONTENT: 1 << 4,
+  IS_ANIMATED: 1 << 5,
+  CONTAINS_GORE_CONTENT: 1 << 6,
+  CONTAINS_SELF_HARM_CONTENT: 1 << 7,
 };
 
 /**

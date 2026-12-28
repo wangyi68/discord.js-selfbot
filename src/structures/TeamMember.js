@@ -27,7 +27,9 @@ class TeamMember extends Base {
        * @type {string[]}
        * @deprecated Use {@link TeamMember#role} instead.
        */
-      this.permissions = data.permissions;
+      this.permissions = data.permissions ?? ['*'];
+    } else {
+      this.permissions ??= ['*'];
     }
 
     if ('role' in data) {

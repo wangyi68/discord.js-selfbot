@@ -61,6 +61,49 @@ class BillingManager extends BaseManager {
     this.currentSubscription = new Collection(d.map(s => [s.id, s]));
     return this.currentSubscription;
   }
+
+  /**
+   * Options for cancelling a billing subscription.
+   * @typedef {Object} CancelSubscriptionOptions
+   * @property {string} [currency='usd'] The expected invoice currency
+   * @property {string[]} [locationStack] The Discord analytics location stack query parameter
+   * @property {Object} [expectedInvoicePrice] The expected invoice price object
+   * @property {Object} [expectedRenewalPrice] The expected renewal price object
+   * @property {?string} [paymentSourceToken=null] The payment source token
+   * @property {?Object} [gatewayCheckoutContext=null] The gateway checkout context
+   */
+
+  /**
+   * Cancels a billing subscription.
+   * @param {Snowflake} subscriptionId The ID of the subscription to cancel
+   * @param {CancelSubscriptionOptions} [options={}] Options for cancelling the subscription
+   * @returns {Promise<Object>}
+   */
+  async cancelSubscription(subscriptionId, options = {}) {
+    const currency = options.currency ?? 'usd';
+    const locationStack = options.locationStack ?? [
+      'user settings',
+      'subscription header',
+      'premium subscription cancellation modal',
+    ];
+    const data = await this.client.api
+      .users('@me')
+      .billing.subscriptions(subscriptionId)
+      .patch({
+        query: { location_stack: locationStack },
+        data: {
+          payment_source_token: options.paymentSourceToken ?? null,
+          gateway_checkout_context: options.gatewayCheckoutContext ?? null,
+          expected_invoice_price: options.expectedInvoicePrice ?? { amount: 0, currency },
+          expected_renewal_price: options.expectedRenewalPrice ?? { amount: 0, currency },
+          items: [],
+        },
+      });
+    if (data?.id) {
+      this.currentSubscription.set(data.id, data);
+    }
+    return data;
+  }
 }
 
 module.exports = BillingManager;

@@ -1,5 +1,8 @@
-const { Client, RichPresence, CustomStatus, SpotifyRPC } = require('discord.js-selfbot-v13');
+const { Client, RichPresence, CustomStatus, SpotifyRPC } = require('../src/index');
 const client = new Client();
+
+// Tip: For OAuth2 / Social SDK RPC without a user token, see examples/OAuth2RPC.js.
+// RichPresence, CustomStatus, and SpotifyRPC can also be constructed without `client`.
 
 client.on('ready', async () => {
   console.log(`${client.user.username} is ready!`);

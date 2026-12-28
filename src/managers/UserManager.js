@@ -6,6 +6,7 @@ const { GuildMember } = require('../structures/GuildMember');
 const { Message } = require('../structures/Message');
 const ThreadMember = require('../structures/ThreadMember');
 const User = require('../structures/User');
+const UserProfile = require('../structures/UserProfile');
 
 /**
  * Manages API methods for users and stores their cache.
@@ -97,6 +98,39 @@ class UserManager extends CachedManager {
 
     const data = await this.client.api.users(id).get();
     return this._add(data, cache);
+  }
+
+  /**
+   * Options for fetching a user profile.
+   * @typedef {Object} FetchUserProfileOptions
+   * @property {boolean} [withMutualGuilds=true] Whether to include mutual guilds
+   * @property {boolean} [withMutualFriends=true] Whether to include mutual friends
+   * @property {boolean} [withMutualFriendsCount=true] Whether to include the mutual friends count
+   * @property {GuildResolvable} [guild] The guild context to fetch member profile data for
+   */
+
+  /**
+   * Fetches a user's profile from Discord and wraps it in a {@link UserProfile} instance.
+   * @param {UserResolvable} user The user whose profile to fetch
+   * @param {FetchUserProfileOptions} [options={}] Options for fetching the profile
+   * @returns {Promise<UserProfile>}
+   */
+  async fetchProfile(
+    user,
+    { withMutualGuilds = true, withMutualFriends = true, withMutualFriendsCount = true, guild } = {},
+  ) {
+    const id = this.resolveId(user);
+    const guildId = guild ? this.client.guilds.resolveId(guild) : undefined;
+    const data = await this.client.api.users(id).profile.get({
+      query: {
+        with_mutual_guilds: withMutualGuilds,
+        with_mutual_friends: withMutualFriends,
+        with_mutual_friends_count: withMutualFriendsCount,
+        guild_id: guildId,
+      },
+    });
+    const resolvedGuild = guildId ? (this.client.guilds.cache.get(guildId) ?? null) : null;
+    return new UserProfile(this.client, data, resolvedGuild);
   }
 
   /**

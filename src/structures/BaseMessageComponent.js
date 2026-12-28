@@ -77,6 +77,7 @@ class BaseMessageComponent {
    * @private
    */
   static create(data, client) {
+    if (!data) return null;
     let component;
     let type = data.type;
 
@@ -109,7 +110,7 @@ class BaseMessageComponent {
       }
       case MessageComponentTypes.SECTION: {
         const SectionComponent = require('./SectionComponent');
-        component = data instanceof SectionComponent ? data : new SectionComponent(data);
+        component = data instanceof SectionComponent ? data : new SectionComponent(data, client);
         break;
       }
       case MessageComponentTypes.TEXT_DISPLAY: {
@@ -139,7 +140,52 @@ class BaseMessageComponent {
       }
       case MessageComponentTypes.CONTAINER: {
         const ContainerComponent = require('./ContainerComponent');
-        component = data instanceof ContainerComponent ? data : new ContainerComponent(data);
+        component = data instanceof ContainerComponent ? data : new ContainerComponent(data, client);
+        break;
+      }
+      case MessageComponentTypes.LABEL: {
+        const LabelComponent = require('./LabelComponent');
+        component = data instanceof LabelComponent ? data : new LabelComponent(data, client);
+        break;
+      }
+      case MessageComponentTypes.FILE_UPLOAD: {
+        const FileUploadComponent = require('./FileUploadComponent');
+        component = data instanceof FileUploadComponent ? data : new FileUploadComponent(data);
+        break;
+      }
+      case MessageComponentTypes.RADIO_GROUP: {
+        const RadioGroupComponent = require('./RadioGroupComponent');
+        component = data instanceof RadioGroupComponent ? data : new RadioGroupComponent(data);
+        break;
+      }
+      case MessageComponentTypes.CHECKBOX_GROUP: {
+        const CheckboxGroupComponent = require('./CheckboxGroupComponent');
+        component = data instanceof CheckboxGroupComponent ? data : new CheckboxGroupComponent(data);
+        break;
+      }
+      case MessageComponentTypes.CHECKBOX: {
+        const CheckboxComponent = require('./CheckboxComponent');
+        component = data instanceof CheckboxComponent ? data : new CheckboxComponent(data);
+        break;
+      }
+      case MessageComponentTypes.COLLAPSIBLE: {
+        const CollapsibleComponent = require('./CollapsibleComponent');
+        component = data instanceof CollapsibleComponent ? data : new CollapsibleComponent(data, client);
+        break;
+      }
+      case MessageComponentTypes.OVERFLOW_MENU: {
+        const OverflowMenuComponent = require('./OverflowMenuComponent');
+        component = data instanceof OverflowMenuComponent ? data : new OverflowMenuComponent(data, client);
+        break;
+      }
+      case MessageComponentTypes.MENU_ACTION_ITEM: {
+        const MenuActionItemComponent = require('./MenuActionItemComponent');
+        component = data instanceof MenuActionItemComponent ? data : new MenuActionItemComponent(data);
+        break;
+      }
+      case MessageComponentTypes.COLOR_PICKER: {
+        const ColorPickerComponent = require('./ColorPickerComponent');
+        component = data instanceof ColorPickerComponent ? data : new ColorPickerComponent(data);
         break;
       }
       default:
@@ -163,15 +209,29 @@ class BaseMessageComponent {
   }
 
   static extractInteractiveComponents(component) {
+    if (!component) return [];
+    if (Array.isArray(component)) {
+      return component.flatMap(BaseMessageComponent.extractInteractiveComponents);
+    }
     let type = component.type;
     if (typeof type === 'string') type = MessageComponentTypes[type];
     switch (type) {
       case MessageComponentTypes.ACTION_ROW:
-        return component.components;
+        return (component.components ?? []).flatMap(BaseMessageComponent.extractInteractiveComponents);
       case MessageComponentTypes.SECTION:
-        return [...component.components, component.accessory];
+        return [...(component.components ?? []), ...(component.accessory ? [component.accessory] : [])].flatMap(
+          BaseMessageComponent.extractInteractiveComponents,
+        );
       case MessageComponentTypes.CONTAINER:
-        return component.components.flatMap(BaseMessageComponent.extractInteractiveComponents);
+        return (component.components ?? []).flatMap(BaseMessageComponent.extractInteractiveComponents);
+      case MessageComponentTypes.COLLAPSIBLE:
+        return (component.items ?? []).flatMap(item =>
+          (item.components ?? []).flatMap(BaseMessageComponent.extractInteractiveComponents),
+        );
+      case MessageComponentTypes.OVERFLOW_MENU:
+        return (component.groups ?? []).flatMap(group => group.components ?? []);
+      case MessageComponentTypes.LABEL:
+        return component.component ? BaseMessageComponent.extractInteractiveComponents(component.component) : [];
       default:
         return [component];
     }

@@ -23,15 +23,27 @@ class FileComponent extends BaseMessageComponent {
     super.setup(data);
     /**
      * This unfurled media item is unique in that it only supports attachment references using the attachment://<filename> syntax
-     * @type {UnfurledMediaItem}
+     * @type {?UnfurledMediaItem}
      */
-    this.file = new UnfurledMediaItem(data.file);
+    this.file = data.file ? new UnfurledMediaItem(data.file) : null;
 
     /**
      * Whether the container should be a spoiler (or blurred out). Defaults to false.
-     * @type {Boolean}
+     * @type {boolean}
      */
     this.spoiler = data.spoiler ?? false;
+
+    /**
+     * The name of the file (only present on received components)
+     * @type {?string}
+     */
+    this.name = data.name ?? null;
+
+    /**
+     * The size of the file in bytes (only present on received components)
+     * @type {?number}
+     */
+    this.size = data.size ?? null;
   }
 
   /**
@@ -40,8 +52,10 @@ class FileComponent extends BaseMessageComponent {
   toJSON() {
     return {
       type: MessageComponentTypes[this.type],
-      file: this.content,
+      file: this.file?.toJSON() ?? null,
       spoiler: this.spoiler,
+      ...(this.name !== null ? { name: this.name } : {}),
+      ...(this.size !== null ? { size: this.size } : {}),
     };
   }
 }

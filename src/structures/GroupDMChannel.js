@@ -124,7 +124,7 @@ class GroupDMChannel extends Channel {
 
   /**
    * Leave this Group DM Channel.
-   * @param {?boolean} slient Leave without notifying other members
+   * @param {boolean} [silent=false] Leave without notifying other members
    * @returns {Promise<GroupDMChannel>}
    * @example
    * // Delete the channel
@@ -132,8 +132,8 @@ class GroupDMChannel extends Channel {
    *   .then(console.log)
    *   .catch(console.error);
    */
-  async delete(slient = false) {
-    if (typeof slient === 'boolean' && slient) {
+  async delete(silent = false) {
+    if (typeof silent === 'boolean' && silent) {
       await this.client.api.channels[this.id].delete({
         query: {
           silent: true,
@@ -143,6 +143,15 @@ class GroupDMChannel extends Channel {
       await this.client.api.channels[this.id].delete();
     }
     return this;
+  }
+
+  /**
+   * Leave this Group DM Channel.
+   * @param {boolean} [silent=false] Leave without notifying other members
+   * @returns {Promise<GroupDMChannel>}
+   */
+  leave(silent = false) {
+    return this.delete(silent);
   }
 
   /**
@@ -290,9 +299,12 @@ class GroupDMChannel extends Channel {
   async removeInvite(invite) {
     // Resolve
     let code = invite?.code;
-    if (!code && URL.canParse(invite)) code = new URL(invite).pathname.slice(1);
-    else code = invite;
-    await this.client.api.channels(this.id).invites[invite].delete();
+    if (!code && typeof invite === 'string' && URL.canParse(invite)) {
+      code = new URL(invite).pathname.slice(1);
+    } else if (!code) {
+      code = invite;
+    }
+    await this.client.api.channels(this.id).invites(code).delete();
     return this;
   }
 
@@ -311,6 +323,17 @@ class GroupDMChannel extends Channel {
       data: {
         recipients,
       },
+    });
+  }
+
+  /**
+   * Stop ringing the user(s)' phone / PC (call)
+   * @param {?UserResolvable[]} [recipients] Array of recipients to stop ringing
+   * @returns {Promise<void>}
+   */
+  stopRinging(recipients) {
+    return this.client.api.channels(this.id).call['stop-ringing'].post({
+      data: recipients ? { recipients: recipients.map(r => this.client.users.resolveId(r)).filter(Boolean) } : {},
     });
   }
 

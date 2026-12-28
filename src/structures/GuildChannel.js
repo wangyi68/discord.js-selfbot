@@ -119,14 +119,15 @@ class GuildChannel extends Channel {
       const channelVal = this.permissionOverwrites.cache.get(key);
       const parentVal = this.parent.permissionOverwrites.cache.get(key);
 
-      // Handle empty overwrite
+      // Handle empty @everyone overwrite
       if (
-        (!channelVal &&
+        key === this.guild.id &&
+        ((!channelVal &&
           parentVal.deny.bitfield === Permissions.defaultBit &&
           parentVal.allow.bitfield === Permissions.defaultBit) ||
-        (!parentVal &&
-          channelVal.deny.bitfield === Permissions.defaultBit &&
-          channelVal.allow.bitfield === Permissions.defaultBit)
+          (!parentVal &&
+            channelVal.deny.bitfield === Permissions.defaultBit &&
+            channelVal.allow.bitfield === Permissions.defaultBit))
       ) {
         return true;
       }
@@ -396,7 +397,7 @@ class GuildChannel extends Channel {
       this.id === channel.id &&
       this.type === channel.type &&
       this.topic === channel.topic &&
-      this.position === channel.position &&
+      this.rawPosition === channel.rawPosition &&
       this.name === channel.name;
 
     if (equal) {

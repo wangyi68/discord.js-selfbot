@@ -1,5 +1,6 @@
 'use strict';
 
+const { Buffer } = require('node:buffer');
 const { Agent } = require('node:http');
 const { parse } = require('node:path');
 const process = require('node:process');
@@ -673,7 +674,7 @@ class Util extends null {
         return mentionedChannel ? `#${mentionedChannel.name}` : input;
       })
       .replace(/<@&[0-9]+>/g, input => {
-        if (channel.type === 'DM') return input;
+        if (channel.type === 'DM' || !channel.guild) return input;
         const role = channel.guild.roles.cache.get(input.replace(/<|@|>|&/g, ''));
         return role ? `@${role.name}` : input;
       });
@@ -731,7 +732,7 @@ class Util extends null {
       name: tag.name,
       moderated: tag.moderated,
       emoji:
-        tag.emoji_id ?? tag.emoji_name
+        (tag.emoji_id ?? tag.emoji_name)
           ? {
               id: tag.emoji_id,
               name: tag.emoji_name,
@@ -853,15 +854,30 @@ class Util extends null {
 
   static async getUploadURL(client, channelId, files) {
     if (!files.length) return [];
-    files = files.map((file, i) => ({
-      filename: file.name,
-      // 25MB = 26_214_400bytes
-      file_size: Math.floor((26_214_400 / 10) * Math.random()),
-      id: `${i}`,
-    }));
+    const payloadFiles = files.map((file, i) => {
+      let fileSize;
+      if (typeof file.size === 'number' && Number.isFinite(file.size)) {
+        fileSize = file.size;
+      } else if (Buffer.isBuffer(file.file) || ArrayBuffer.isView(file.file) || file.file instanceof ArrayBuffer) {
+        fileSize = file.file.byteLength;
+      } else if (typeof file.file === 'string') {
+        fileSize = Buffer.byteLength(file.file);
+      } else if (typeof file.file?.size === 'number' && Number.isFinite(file.file.size)) {
+        fileSize = file.file.size;
+      } else if (typeof file.file?.length === 'number' && Number.isFinite(file.file.length)) {
+        fileSize = file.file.length;
+      } else {
+        fileSize = 1;
+      }
+      return {
+        filename: file.name,
+        file_size: fileSize,
+        id: `${i}`,
+      };
+    });
     const { attachments } = await client.api.channels[channelId].attachments.post({
       data: {
-        files,
+        files: payloadFiles,
       },
     });
     return attachments;

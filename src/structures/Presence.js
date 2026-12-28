@@ -111,6 +111,7 @@ class Presence extends Base {
        * @property {?ClientPresenceStatus} web The current presence in the web application
        * @property {?ClientPresenceStatus} mobile The current presence in the mobile application
        * @property {?ClientPresenceStatus} desktop The current presence in the desktop application
+       * @property {?ClientPresenceStatus} vr The current presence in the VR application
        */
       this.clientStatus = data.client_status;
     } else {
@@ -159,6 +160,7 @@ class Presence extends Base {
         this.clientStatus?.web === presence.clientStatus?.web &&
         this.clientStatus?.mobile === presence.clientStatus?.mobile &&
         this.clientStatus?.desktop === presence.clientStatus?.desktop &&
+        this.clientStatus?.vr === presence.clientStatus?.vr &&
         this.activities.length === presence.activities.length &&
         this.activities.every((activity, index) => activity.equals(presence.activities[index])))
     );
@@ -185,14 +187,26 @@ class Presence extends Base {
 /**
  * Represents an activity that is part of a user's presence.
  */
+function resolvePresenceForActivity(client) {
+  if (!client) return null;
+  if (client instanceof Presence) return client;
+  if (typeof client === 'object' && 'presence' in client) return client.presence;
+  if (typeof client === 'object' && typeof client.getExternalAssets === 'function') return { client };
+  return null;
+}
+
 class Activity {
   constructor(presence, data) {
-    if (!(presence instanceof Presence)) {
+    if (
+      presence !== null &&
+      !(presence instanceof Presence) &&
+      !(typeof presence === 'object' && 'client' in presence)
+    ) {
       throw new Error("Class constructor Activity cannot be invoked without 'presence'");
     }
     /**
      * The presence of the Activity
-     * @type {Presence}
+     * @type {?Presence}
      * @readonly
      * @name Activity#presence
      */
@@ -251,7 +265,7 @@ class Activity {
        */
       this.sessionId = data.session_id;
     } else {
-      this.sessionId = this.presence.client?.sessionId;
+      this.sessionId = this.presence?.client?.sessionId ?? null;
     }
 
     if ('platform' in data) {
@@ -304,6 +318,16 @@ class Activity {
       this.details = null;
     }
 
+    if ('details_url' in data || 'detailsUrl' in data) {
+      /**
+       * URL opened when clicking the details text
+       * @type {?string}
+       */
+      this.detailsUrl = data.details_url ?? data.detailsUrl;
+    } else {
+      this.detailsUrl = null;
+    }
+
     if ('state' in data) {
       /**
        * State of the activity
@@ -312,6 +336,26 @@ class Activity {
       this.state = data.state;
     } else {
       this.state = null;
+    }
+
+    if ('state_url' in data || 'stateUrl' in data) {
+      /**
+       * URL opened when clicking the state text
+       * @type {?string}
+       */
+      this.stateUrl = data.state_url ?? data.stateUrl;
+    } else {
+      this.stateUrl = null;
+    }
+
+    if ('status_display_type' in data || 'statusDisplayType' in data) {
+      /**
+       * Controls which field is displayed in the user's status text
+       * @type {?number}
+       */
+      this.statusDisplayType = data.status_display_type ?? data.statusDisplayType;
+    } else {
+      this.statusDisplayType = null;
     }
 
     if ('sync_id' in data || 'syncId' in data) {
@@ -392,9 +436,18 @@ class Activity {
         this.type === activity.type &&
         this.url === activity.url &&
         this.state === activity.state &&
+        this.stateUrl === activity.stateUrl &&
         this.details === activity.details &&
+        this.detailsUrl === activity.detailsUrl &&
+        this.statusDisplayType === activity.statusDisplayType &&
         this.emoji?.id === activity.emoji?.id &&
-        this.emoji?.name === activity.emoji?.name)
+        this.emoji?.name === activity.emoji?.name &&
+        this.assets?.largeImage === activity.assets?.largeImage &&
+        this.assets?.largeText === activity.assets?.largeText &&
+        this.assets?.largeUrl === activity.assets?.largeUrl &&
+        this.assets?.smallImage === activity.assets?.smallImage &&
+        this.assets?.smallText === activity.assets?.smallText &&
+        this.assets?.smallUrl === activity.assets?.smallUrl)
     );
   }
 
@@ -482,6 +535,26 @@ class RichPresenceAssets {
       this.smallImage = assets.small_image || assets.smallImage;
     } else {
       this.smallImage = null;
+    }
+
+    if ('large_url' in assets || 'largeUrl' in assets) {
+      /**
+       * URL opened when clicking the large image
+       * @type {?string}
+       */
+      this.largeUrl = assets.large_url ?? assets.largeUrl;
+    } else {
+      this.largeUrl = null;
+    }
+
+    if ('small_url' in assets || 'smallUrl' in assets) {
+      /**
+       * URL opened when clicking the small image
+       * @type {?string}
+       */
+      this.smallUrl = assets.small_url ?? assets.smallUrl;
+    } else {
+      this.smallUrl = null;
     }
   }
 
@@ -640,12 +713,11 @@ class CustomStatus extends Activity {
    */
 
   /**
-   * @param {Client} client Discord Client
+   * @param {Client|OAuth2RPCClient|Presence|null} [client] Discord Client or OAuth2RPCClient (optional for standalone use)
    * @param {CustomStatus|CustomStatusOptions} [data={}] CustomStatus to clone or raw data
    */
   constructor(client, data = {}) {
-    if (!client) throw new Error("Class constructor CustomStatus cannot be invoked without 'client'");
-    super('presence' in client ? client.presence : client, {
+    super(resolvePresenceForActivity(client), {
       name: ' ',
       type: ActivityTypes.CUSTOM,
       ...data,
@@ -690,12 +762,11 @@ class CustomStatus extends Activity {
 
 class RichPresence extends Activity {
   /**
-   * @param {Client} client Discord client
+   * @param {Client|OAuth2RPCClient|Presence|null} [client] Discord client or OAuth2RPCClient (optional for standalone use)
    * @param {RichPresence} [data={}] RichPresence to clone or raw data
    */
   constructor(client, data = {}) {
-    if (!client) throw new Error("Class constructor RichPresence cannot be invoked without 'client'");
-    super('presence' in client ? client.presence : client, { type: 0, ...data });
+    super(resolvePresenceForActivity(client), { type: 0, ...data });
     this.setup(data);
   }
 
@@ -958,12 +1029,15 @@ class RichPresence extends Activity {
 
   /**
    * Retrieves external assets from a RichPresence
-   * @param {Client} client - The Discord client instance.
+   * @param {Client|OAuth2RPCClient} client - The Discord client or OAuth2RPCClient instance.
    * @param {Snowflake} applicationId - The application ID associated with the Rich Presence.
    * @param {...string} images - 1 or 2 external image URLs (not hosted by Discord).
    * @returns {Promise<ExternalAssets[]>}
    */
   static async getExternal(client, applicationId, ...images) {
+    if (client && typeof client.getExternalAssets === 'function') {
+      return client.getExternalAssets(applicationId, ...images);
+    }
     if (!client || !client.token || !client.api) throw new Error('Client must be set');
     // Check if applicationId is discord snowflake (17 , 18, 19 numbers)
     if (!/^[0-9]{17,19}$/.test(applicationId)) {
@@ -1004,21 +1078,22 @@ class RichPresence extends Activity {
 class SpotifyRPC extends RichPresence {
   /**
    * Create a new RichPresence (Spotify style)
-   * @param {Client} client Discord Client
-   * @param {SpotifyRPC} [options] Options for the Spotify RPC
+   * @param {Client|OAuth2RPCClient|Presence|null} [client] Discord Client or OAuth2RPCClient (optional for standalone use)
+   * @param {SpotifyRPC} [options={}] Options for the Spotify RPC
    */
   constructor(client, options = {}) {
-    if (!client) throw new Error("Class constructor SpotifyRPC cannot be invoked without 'client'");
-    super(client, {
+    const userId = client?.user?.id ?? options.userId;
+    const baseOptions = {
       name: 'Spotify',
       type: ActivityTypes.LISTENING,
-      party: {
-        id: `spotify:${client.user.id}`,
-      },
       id: 'spotify:1',
       flags: 48, // Sync + Play (ActivityFlags)
       ...options,
-    });
+    };
+    if (userId && !options.party) {
+      baseOptions.party = { id: `spotify:${userId}` };
+    }
+    super(client, baseOptions);
     this.setup(options);
   }
   /**

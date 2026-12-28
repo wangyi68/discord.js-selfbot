@@ -47,49 +47,13 @@ module.exports = (client, { d: data }, shard) => {
   client.sessions.currentSessionIdHash = data.auth_session_id_hash;
 
   if (data.guilds.length) {
-    if (data.guilds.length > 80) {
-      // Split data bc 15kb
-      const data1 = data.guilds.slice(0, Math.floor(data.guilds.length / 2));
-      const data2 = data.guilds.slice(Math.floor(data.guilds.length / 2));
+    const chunkSize = 75;
+    for (let i = 0; i < data.guilds.length; i += chunkSize) {
+      const chunk = data.guilds.slice(i, i + chunkSize);
       client.ws.broadcast({
         op: Opcodes.GUILD_SUBSCRIPTIONS_BULK,
         d: {
-          subscriptions: data1.reduce((accumulator, guild) => {
-            accumulator[guild.id] = {
-              typing: true,
-              threads: true,
-              activities: true,
-              member_updates: true,
-              thread_member_lists: [],
-              members: [],
-              channels: {},
-            };
-            return accumulator;
-          }, {}),
-        },
-      });
-      client.ws.broadcast({
-        op: Opcodes.GUILD_SUBSCRIPTIONS_BULK,
-        d: {
-          subscriptions: data2.reduce((accumulator, guild) => {
-            accumulator[guild.id] = {
-              typing: true,
-              threads: true,
-              activities: true,
-              member_updates: true,
-              thread_member_lists: [],
-              members: [],
-              channels: {},
-            };
-            return accumulator;
-          }, {}),
-        },
-      });
-    } else {
-      client.ws.broadcast({
-        op: Opcodes.GUILD_SUBSCRIPTIONS_BULK,
-        d: {
-          subscriptions: data.guilds.reduce((accumulator, guild) => {
+          subscriptions: chunk.reduce((accumulator, guild) => {
             accumulator[guild.id] = {
               typing: true,
               threads: true,

@@ -56,7 +56,12 @@ class GuildEmoji extends BaseGuildEmoji {
    */
   get deletable() {
     if (!this.guild.members.me) throw new Error('GUILD_UNCACHED_ME');
-    return !this.managed && this.guild.members.me.permissions.has(Permissions.FLAGS.MANAGE_EMOJIS_AND_STICKERS);
+    return (
+      !this.managed &&
+      (this.guild.members.me.permissions.has(Permissions.FLAGS.MANAGE_EMOJIS_AND_STICKERS) ||
+        (this.author?.id === this.client.user.id &&
+          this.guild.members.me.permissions.has(Permissions.FLAGS.CREATE_GUILD_EXPRESSIONS)))
+    );
   }
 
   /**

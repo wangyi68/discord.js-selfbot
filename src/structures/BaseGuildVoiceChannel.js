@@ -223,6 +223,21 @@ class BaseGuildVoiceChannel extends GuildChannel {
     return this.edit({ videoQualityMode }, reason);
   }
 
+  /**
+   * Sets the status of this voice channel.
+   * @param {?string} status The new status of the voice channel (max 500 characters), or `null` to clear it
+   * @returns {Promise<BaseGuildVoiceChannel>}
+   */
+  async setStatus(status) {
+    await this.client.api.channels(this.id)['voice-status'].put({
+      data: {
+        status: status ?? null,
+      },
+    });
+    this.status = status ?? null;
+    return this;
+  }
+
   // These are here only for documentation purposes - they are implemented by TextBasedChannel
   /* eslint-disable no-empty-function */
   get lastMessage() {}

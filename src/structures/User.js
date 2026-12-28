@@ -142,7 +142,7 @@ class User extends Base {
      * @property {Snowflake} skuId The id of the avatar decoration's SKU
      */
 
-    if (data.avatar_decoration_data) {
+    if ('avatar_decoration_data' in data) {
       if (data.avatar_decoration_data) {
         /**
          * The user avatar decoration's data
@@ -199,8 +199,8 @@ class User extends Base {
      * @property {?NameplateData} nameplate The user's nameplate data
      */
 
-    if (data.collectibles) {
-      if (data.collectibles.nameplate) {
+    if ('collectibles' in data) {
+      if (data.collectibles?.nameplate) {
         /**
          * The user's collectibles
          * @type {?Collectibles}
@@ -213,8 +213,10 @@ class User extends Base {
             palette: data.collectibles.nameplate.palette,
           },
         };
-      } else {
+      } else if (data.collectibles) {
         this.collectibles = { nameplate: null };
+      } else {
+        this.collectibles = null;
       }
     } else {
       this.collectibles ??= null;
@@ -498,6 +500,15 @@ class User extends Base {
         guild_id: guildId,
       },
     });
+  }
+
+  /**
+   * Fetches this user's structured profile.
+   * @param {FetchUserProfileOptions} [options] Options for fetching the profile
+   * @returns {Promise<UserProfile>}
+   */
+  fetchProfile(options) {
+    return this.client.users.fetchProfile(this.id, options);
   }
 
   /**

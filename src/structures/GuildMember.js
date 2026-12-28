@@ -121,17 +121,44 @@ class GuildMember extends Base {
       this.flags ??= new GuildMemberFlags().freeze();
     }
 
-    if (data.avatar_decoration_data) {
-      /**
-       * The member avatar decoration's data
-       * @type {?AvatarDecorationData}
-       */
-      this.avatarDecorationData = {
-        asset: data.avatar_decoration_data.asset,
-        skuId: data.avatar_decoration_data.sku_id,
-      };
+    if ('avatar_decoration_data' in data) {
+      if (data.avatar_decoration_data) {
+        /**
+         * The member avatar decoration's data
+         * @type {?AvatarDecorationData}
+         */
+        this.avatarDecorationData = {
+          asset: data.avatar_decoration_data.asset,
+          skuId: data.avatar_decoration_data.sku_id,
+        };
+      } else {
+        this.avatarDecorationData = null;
+      }
     } else {
-      this.avatarDecorationData = null;
+      this.avatarDecorationData ??= null;
+    }
+
+    if ('collectibles' in data) {
+      if (data.collectibles?.nameplate) {
+        /**
+         * The member's per-guild collectibles
+         * @type {?Collectibles}
+         */
+        this.collectibles = {
+          nameplate: {
+            skuId: data.collectibles.nameplate.sku_id,
+            asset: data.collectibles.nameplate.asset,
+            label: data.collectibles.nameplate.label,
+            palette: data.collectibles.nameplate.palette,
+          },
+        };
+      } else if (data.collectibles) {
+        this.collectibles = { nameplate: null };
+      } else {
+        this.collectibles = null;
+      }
+    } else {
+      this.collectibles ??= null;
     }
   }
 
@@ -441,7 +468,7 @@ class GuildMember extends Base {
    * @returns {Promise<GuildMember>}
    */
   setFlags(flags, reason) {
-    return this.edit({ flags, reason });
+    return this.edit({ flags }, reason);
   }
 
   /**
@@ -544,6 +571,7 @@ class GuildMember extends Base {
       this.partial === member.partial &&
       this.guild.id === member.guild.id &&
       this.joinedTimestamp === member.joinedTimestamp &&
+      this.premiumSinceTimestamp === member.premiumSinceTimestamp &&
       this.nickname === member.nickname &&
       this.avatar === member.avatar &&
       this.banner === member.banner &&
@@ -553,7 +581,11 @@ class GuildMember extends Base {
       (this._roles === member._roles ||
         (this._roles.length === member._roles.length && this._roles.every((role, i) => role === member._roles[i]))) &&
       this.avatarDecorationData?.asset === member.avatarDecorationData?.asset &&
-      this.avatarDecorationData?.skuId === member.avatarDecorationData?.skuId
+      this.avatarDecorationData?.skuId === member.avatarDecorationData?.skuId &&
+      this.collectibles?.nameplate?.skuId === member.collectibles?.nameplate?.skuId &&
+      this.collectibles?.nameplate?.asset === member.collectibles?.nameplate?.asset &&
+      this.collectibles?.nameplate?.label === member.collectibles?.nameplate?.label &&
+      this.collectibles?.nameplate?.palette === member.collectibles?.nameplate?.palette
     );
   }
 

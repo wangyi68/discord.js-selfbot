@@ -28,19 +28,28 @@ import {
   APIApplicationCommandPermission,
   APIAuditLogChange,
   APIButtonComponent,
+  APICheckboxComponent,
+  APICheckboxGroupComponent,
+  APICollapsibleComponent,
+  APIColorPickerComponent,
   APIEmbed,
   APIEmoji,
+  APIFileUploadComponent,
   APIInteractionDataResolvedChannel,
   APIInteractionDataResolvedGuildMember,
   APIInteractionGuildMember,
+  APILabelComponent,
+  APIMenuActionItemComponent,
   APIMessage,
-  APIMessageActionRowComponent,
+  APIComponentInMessageActionRow,
   APIMessageComponent,
-  APIModalActionRowComponent,
+  APIComponentInModalActionRow,
+  APIOverflowMenuComponent,
   APIOverwrite,
   APIPartialChannel,
   APIPartialEmoji,
   APIPartialGuild,
+  APIRadioGroupComponent,
   APIRole,
   APISelectMenuComponent,
   APITemplateSerializedSourceGuild,
@@ -48,8 +57,10 @@ import {
   GatewayVoiceServerUpdateDispatchData,
   GatewayVoiceStateUpdateDispatchData,
   MessageActivityType,
+  RESTGetAPIInviteTargetUsersJobStatusResult,
   RESTPostAPIApplicationCommandsJSONBody,
   Snowflake,
+  StatusDisplayType,
   LocalizationMap,
   LocaleString,
   APIGuildMember,
@@ -120,8 +131,14 @@ import {
   ReactionTypes,
   MessageReferenceTypes,
   SeparatorSpacingSizes,
+  ThumbnailSizes,
+  MenuActionItemStyles,
+  BaseThemeTypes,
+  InviteTargetUsersJobStatuses,
   ApplicationType,
   NameplatePalette,
+  QuestTaskTypes,
+  QuestContentTypes,
 } from './enums';
 import {
   APIApplicationRoleConnectionMetadata,
@@ -198,14 +215,13 @@ import { Socket } from 'node:dgram';
 
 //#region Classes
 
-// RPC by aiko-chan-ai
 export interface RichButton {
   name: string;
   url: string;
 }
 
 export class RichPresence extends Activity {
-  public constructor(client: Client, data?: object);
+  public constructor(client?: Client | OAuth2RPCClient | Presence | null, data?: object);
   public metadata: RichPresenceMetadata;
   public setAssetsLargeImage(image?: string): this;
   public setAssetsLargeText(text?: string): this;
@@ -224,7 +240,11 @@ export class RichPresence extends Activity {
   public addButton(name: string, url: string): this;
   public setJoinSecret(join?: string): this;
   public setPlatform(platform?: ActivityPlatform): this;
-  public static getExternal(client: Client, applicationId: Snowflake, ...images: string[]): Promise<ExternalAssets[]>;
+  public static getExternal(
+    client: Client | OAuth2RPCClient,
+    applicationId: Snowflake,
+    ...images: string[]
+  ): Promise<ExternalAssets[]>;
 }
 
 export class DiscordAuthWebsocket extends EventEmitter {
@@ -236,6 +256,8 @@ export class DiscordAuthWebsocket extends EventEmitter {
     discriminator: number;
     avatar: string;
   };
+  public readonly expire: Date;
+  /** @deprecated Use {@link DiscordAuthWebsocket.expire} instead. */
   public readonly exprire: Date;
   public readonly AuthURL: string;
   public connect(client?: Client): Promise<void>;
@@ -261,7 +283,7 @@ export interface RichPresenceMetadata {
 }
 
 export class SpotifyRPC extends RichPresence {
-  public constructor(client: Client, data?: object);
+  public constructor(client?: Client | OAuth2RPCClient | Presence | null, data?: object);
   public setSongId(id: string): this;
   public addArtistId(id: string): this;
   public setArtistIds(...ids: string[]): this;
@@ -269,7 +291,7 @@ export class SpotifyRPC extends RichPresence {
 }
 
 export class CustomStatus extends Activity {
-  public constructor(client: Client, data?: object);
+  public constructor(client?: Client | OAuth2RPCClient | Presence | null, data?: object);
   public setEmoji(emoji?: EmojiIdentifierResolvable): this;
   public setState(state: string): this;
 }
@@ -283,6 +305,7 @@ export class Activity {
   public readonly createdAt: Date;
   public createdTimestamp: number;
   public details: string | null;
+  public detailsUrl: string | null;
   public emoji: EmojiIdentifierResolvable | null;
   public flags: Readonly<ActivityFlags>;
   public id: string;
@@ -294,6 +317,8 @@ export class Activity {
   public platform: ActivityPlatform | null;
   public sessionId: string | null;
   public state: string | null;
+  public stateUrl: string | null;
+  public statusDisplayType: StatusDisplayType | number | null;
   public syncId: string | null;
   public timestamps: {
     start: number | null;
@@ -380,7 +405,7 @@ export abstract class Application extends Base {
   public overlayMethods: number | null;
   public overlayWarn: boolean | null;
   public overlayCompatibilityHook: boolean | null;
-  public bot: PartialUser | null;
+  public bot: User | PartialUser | null;
   public developers: { id: Snowflake; name: string }[] | null;
   public publishers: { id: Snowflake; name: string }[] | null;
   public redirectUris: string[] | null;
@@ -711,6 +736,7 @@ export class BaseGuildVoiceChannel extends TextBasedChannelMixin(GuildChannel, [
   public setRTCRegion(rtcRegion: string | null, reason?: string): Promise<this>;
   public fetchInvites(cache?: boolean): Promise<Collection<string, Invite>>;
   public setBitrate(bitrate: number, reason?: string): Promise<VoiceChannel>;
+  public setStatus(status: string | null): Promise<this>;
   public setUserLimit(userLimit: number, reason?: string): Promise<VoiceChannel>;
   public setVideoQualityMode(videoQualityMode: VideoQualityMode | number, reason?: string): Promise<VoiceChannel>;
 }
@@ -720,6 +746,9 @@ export class BaseMessageComponent {
   public type: MessageComponentType | null;
   public readonly id: number;
   public data: MessageComponentOptions;
+  public static extractInteractiveComponents(
+    component: BaseMessageComponent | BaseMessageComponent[],
+  ): BaseMessageComponent[];
   private static create(data: MessageComponentOptions, client?: Client | WebhookClient): MessageComponent | undefined;
   private static resolveType(type: MessageComponentTypeResolvable): MessageComponentType;
 }
@@ -861,6 +890,7 @@ export class Client<Ready extends boolean = boolean> extends BaseClient {
   public presences: PresenceManager;
   public billing: BillingManager;
   public settings: ClientUserSettingManager;
+  public quests: QuestManager;
   public readonly sessionId: If<Ready, string, undefined>;
   public destroy(): void;
   public fetchGuildPreview(guild: GuildResolvable): Promise<GuildPreview>;
@@ -1120,6 +1150,47 @@ export class VideoDispatcher extends BaseDispatcher {
   public setFPSSource(value: number): void;
 }
 
+export class DaveSession extends EventEmitter {
+  public constructor(
+    protocolVersion: number,
+    userId: Snowflake,
+    channelId: Snowflake,
+    options?: { decryptionFailureTolerance?: number },
+  );
+  public protocolVersion: number;
+  public userId: Snowflake;
+  public channelId: Snowflake;
+  public lastTransitionId: number | null;
+  public pendingTransitions: Map<number, number>;
+  public downgraded: boolean;
+  public consecutiveFailures: number;
+  public failureTolerance: number;
+  public reinitializing: boolean;
+  public session: object | null;
+  public readonly ready: boolean;
+  public readonly canEncrypt: boolean;
+  public readonly voicePrivacyCode: string | null;
+  public static isAvailable(): boolean;
+  public static getMaxProtocolVersion(): number;
+  public getVerificationCode(userId: Snowflake): Promise<string>;
+  public reinit(): void;
+  public setExternalSender(externalSender: Buffer): void;
+  public prepareTransition(data: { transition_id: number; protocol_version: number }): boolean;
+  public executeTransition(transitionId: number): boolean;
+  public prepareEpoch(data: { epoch: number; protocol_version: number }): void;
+  public recoverFromInvalidTransition(transitionId: number): void;
+  public processProposals(payload: Buffer, connectedClients: Set<Snowflake> | Snowflake[]): Buffer | null;
+  public processCommit(payload: Buffer): { transitionId: number; success: boolean; prepared: boolean };
+  public processWelcome(
+    payload: Buffer,
+    connectedClients?: Set<Snowflake> | Snowflake[],
+  ): { transitionId: number; success: boolean };
+  public encryptOpus(packet: Buffer): Buffer;
+  public encryptVideo(codecName: string, frame: Buffer): Buffer;
+  public decrypt(packet: Buffer, userId: Snowflake, mediaType?: 'AUDIO' | 'VIDEO'): Buffer | null;
+  public destroy(): void;
+}
+
 export class VoiceConnection extends EventEmitter {
   constructor(voiceManager: ClientVoiceManager, channel: VoiceChannel);
   private authentication: object;
@@ -1161,6 +1232,9 @@ export class VoiceConnection extends EventEmitter {
   public videoCodec: VideoCodec;
   public streamConnection: StreamConnection | null;
   public streamWatchConnection: Collection<Snowflake, StreamConnectionReadonly>;
+  public daveSession: DaveSession | null;
+  public readonly daveProtocolVersion: number;
+  public readonly voicePrivacyCode: string | null;
   public disconnect(): void;
   public playAudio(input: Readable | string, options?: StreamOptions): AudioDispatcher;
   public playVideo(input: Readable | string, options?: VideoOptions): VideoDispatcher;
@@ -1286,7 +1360,18 @@ export interface CollectorEventTypes<K, V, F extends unknown[] = []> {
   end: [collected: Collection<K, V>, reason: string];
 }
 
-export type ChannelFlagsString = 'PINNED' | 'REQUIRE_TAG';
+export type ChannelFlagsString =
+  | 'GUILD_FEED_REMOVED'
+  | 'PINNED'
+  | 'ACTIVE_CHANNELS_REMOVED'
+  | 'REQUIRE_TAG'
+  | 'IS_SPAM'
+  | 'IS_GUILD_RESOURCE_CHANNEL'
+  | 'CLYDE_AI'
+  | 'IS_SCHEDULED_FOR_DELETION'
+  | 'HIDE_MEDIA_DOWNLOAD_OPTIONS'
+  | 'CHANNEL_OBFUSCATED'
+  | 'IS_SPOILER_CHANNEL';
 export class ChannelFlags extends BitField<ChannelFlagsString> {
   public static FLAGS: Record<ChannelFlagsString, number>;
   public static resolve(bit?: BitFieldResolvable<ChannelFlagsString, number>): number;
@@ -1327,8 +1412,9 @@ export abstract class Collector<K, V, F extends unknown[] = []> extends EventEmi
   ): this;
 }
 
-export interface ApplicationCommandInteractionOptionResolver<Cached extends CacheType = CacheType>
-  extends CommandInteractionOptionResolver<Cached> {
+export interface ApplicationCommandInteractionOptionResolver<
+  Cached extends CacheType = CacheType,
+> extends CommandInteractionOptionResolver<Cached> {
   getSubcommand(required?: true): string;
   getSubcommand(required: boolean): string | null;
   getSubcommandGroup(required?: true): string;
@@ -1497,6 +1583,7 @@ export interface Captcha {
   captcha_service: 'hcaptcha';
   captcha_rqdata?: string;
   captcha_rqtoken?: string;
+  captcha_session_id?: string;
 }
 
 export class DMChannel extends TextBasedChannelMixin(Channel, [
@@ -1516,6 +1603,7 @@ export class DMChannel extends TextBasedChannelMixin(Channel, [
   public cancelMessageRequest(): Promise<this>;
   public sync(): void;
   public ring(): Promise<void>;
+  public stopRinging(recipients?: UserResolvable[] | null): Promise<void>;
   public readonly voiceAdapterCreator: InternalDiscordGatewayAdapterCreator;
   public readonly shard: WebSocketShard;
   public readonly voiceUsers: Collection<Snowflake, User>;
@@ -1563,6 +1651,7 @@ export class Guild extends AnonymousGuild {
   public readonly joinedAt: Date;
   public joinedTimestamp: number;
   public large: boolean;
+  public readonly maximumStageBitrate: number;
   public maximumMembers: number | null;
   public maximumPresences: number | null;
   /** @deprecated Use {@link GuildMemberManager.me} instead. */
@@ -1686,8 +1775,8 @@ export class GuildAuditLogsEntry<
   TAction = TActionRaw extends keyof GuildAuditLogsIds
     ? GuildAuditLogsIds[TActionRaw]
     : TActionRaw extends null
-    ? 'ALL'
-    : TActionRaw,
+      ? 'ALL'
+      : TActionRaw,
   TActionType extends GuildAuditLogsActionType = TAction extends keyof GuildAuditLogsTypes
     ? GuildAuditLogsTypes[TAction][1]
     : 'ALL',
@@ -1784,6 +1873,7 @@ export class GuildMember extends PartialTextBasedChannel(Base) {
   public avatarDecorationData: AvatarDecorationData | null;
   public banner: string | null;
   public readonly bannable: boolean;
+  public collectibles: Collectibles | null;
   /** @deprecated This will be removed in the next major version, see https://github.com/discordjs/discord.js/issues/7091 */
   public deleted: boolean;
   public readonly displayColor: number;
@@ -1829,7 +1919,7 @@ export class GuildMember extends PartialTextBasedChannel(Base) {
   public kick(reason?: string): Promise<GuildMember>;
   public permissionsIn(channel: GuildChannelResolvable): Readonly<Permissions>;
   public setNickname(nickname: string | null, reason?: string): Promise<GuildMember>;
-  public setFlags(flags: GuildMemberFlagsResolvable): Promise<GuildMember>;
+  public setFlags(flags: GuildMemberFlagsResolvable, reason?: string): Promise<GuildMember>;
   public toJSON(): unknown;
   public toString(): MemberMention;
   public valueOf(): string;
@@ -2037,10 +2127,10 @@ export type CacheTypeReducer<
 > = [State] extends ['cached']
   ? CachedType
   : [State] extends ['raw']
-  ? RawType
-  : [State] extends ['raw' | 'cached']
-  ? PresentType
-  : Fallback;
+    ? RawType
+    : [State] extends ['raw' | 'cached']
+      ? PresentType
+      : Fallback;
 
 export class Interaction<Cached extends CacheType = CacheType> extends Base {
   // This a technique used to brand different cached types. Or else we'll get `never` errors on typeguard checks.
@@ -2144,6 +2234,13 @@ export class Invite extends Base {
   public readonly url: string;
   public uses: number | null;
   public delete(reason?: string): Promise<Invite>;
+  public fetchTargetUsers(): Promise<string | Buffer>;
+  public updateTargetUsers(targetUsersFile: BufferResolvable | Stream): Promise<Record<string, unknown>>;
+  public addTargetUser(userId: Snowflake): Promise<void>;
+  public removeTargetUser(userId: Snowflake): Promise<void>;
+  public bulkAddTargetUsers(userIds: Snowflake[]): Promise<Record<string, unknown>>;
+  public bulkRemoveTargetUsers(userIds: Snowflake[]): Promise<Record<string, unknown>>;
+  public fetchTargetUsersJobStatus(): Promise<RESTGetAPIInviteTargetUsersJobStatusResult>;
   public toJSON(): unknown;
   public toString(): string;
   public static INVITES_PATTERN: RegExp;
@@ -2236,6 +2333,7 @@ export class Message<Cached extends boolean = boolean> extends Base {
   private _patch(data: RawPartialMessageData | RawMessageData): void;
 
   public activity: MessageActivity | null;
+  public actor: User | null;
   public applicationId: Snowflake | null;
   public attachments: Collection<Snowflake, MessageAttachment>;
   public author: User;
@@ -2281,6 +2379,7 @@ export class Message<Cached extends boolean = boolean> extends Base {
   public reference: MessageReference | null;
   public messageSnapshots: Collection<Snowflake, MessageSnapshot>;
   public position: number | null;
+  public sharedClientTheme: SharedClientTheme | null;
   public awaitReactions(options?: AwaitReactionsOptions): Promise<Collection<Snowflake | string, MessageReaction>>;
   public createReactionCollector(options?: ReactionCollectorOptions): ReactionCollector;
   public delete(): Promise<Message>;
@@ -2327,8 +2426,8 @@ export class MessageActionRow<
   T extends MessageActionRowComponent | ModalActionRowComponent = MessageActionRowComponent,
   U = T extends ModalActionRowComponent ? ModalActionRowComponentResolvable : MessageActionRowComponentResolvable,
   V = T extends ModalActionRowComponent
-    ? APIActionRowComponent<APIModalActionRowComponent>
-    : APIActionRowComponent<APIMessageActionRowComponent>,
+    ? APIActionRowComponent<APIComponentInModalActionRow>
+    : APIActionRowComponent<APIComponentInMessageActionRow>,
 > extends BaseMessageComponent {
   // tslint:disable-next-line:ban-ts-ignore
   // @ts-ignore (TS:2344, Caused by TypeScript 4.8)
@@ -2373,7 +2472,25 @@ export class AttachmentFlags extends BitField<AttachmentFlagsString> {
   public static resolve(bit?: BitFieldResolvable<AttachmentFlagsString, number>): number;
 }
 
-export type AttachmentFlagsString = 'IS_REMIX';
+export type AttachmentFlagsString =
+  | 'IS_CLIP'
+  | 'IS_THUMBNAIL'
+  | 'IS_REMIX'
+  | 'IS_SPOILER'
+  | 'CONTAINS_EXPLICIT_CONTENT'
+  | 'IS_ANIMATED'
+  | 'CONTAINS_GORE_CONTENT'
+  | 'CONTAINS_SELF_HARM_CONTENT';
+
+export class EmbedFlags extends BitField<EmbedFlagsString> {
+  public static FLAGS: Record<EmbedFlagsString, number>;
+  public static resolve(bit?: BitFieldResolvable<EmbedFlagsString, number>): number;
+}
+
+export type EmbedFlagsString =
+  'CONTAINS_EXPLICIT_CONTENT' | 'IS_CONTENT_INVENTORY_ENTRY' | 'CONTAINS_GORE_CONTENT' | 'CONTAINS_SELF_HARM_CONTENT';
+
+export type EmbedFlagsResolvable = BitFieldResolvable<EmbedFlagsString, number>;
 
 export class MessageButton extends BaseMessageComponent {
   public constructor(data?: MessageButton | MessageButtonOptions | APIButtonComponent);
@@ -2381,6 +2498,7 @@ export class MessageButton extends BaseMessageComponent {
   public disabled: boolean;
   public emoji: APIPartialEmoji | null;
   public label: string | null;
+  public skuId: Snowflake | null;
   public style: MessageButtonStyle | null;
   public type: 'BUTTON';
   public url: string | null;
@@ -2388,6 +2506,7 @@ export class MessageButton extends BaseMessageComponent {
   public setDisabled(disabled?: boolean): this;
   public setEmoji(emoji: EmojiIdentifierResolvable): this;
   public setLabel(label: string): this;
+  public setSKUId(skuId: Snowflake): this;
   public setStyle(style: MessageButtonStyleResolvable): this;
   public setURL(url: string): this;
   public toJSON(): APIButtonComponent;
@@ -2416,8 +2535,10 @@ export class MediaGalleryComponent extends BaseMessageComponent {
 
 export class FileComponent extends BaseMessageComponent {
   public constructor(data?: FileComponent | APIFileComponent);
-  public file: UnfurledMediaItem;
+  public file: UnfurledMediaItem | null;
   public spoiler: boolean;
+  public name: string | null;
+  public size: number | null;
   public toJSON(): APIFileComponent;
 }
 
@@ -2439,14 +2560,17 @@ export class ThumbnailComponent extends BaseMessageComponent {
   public media: UnfurledMediaItem;
   public description: string | null;
   public spoiler: boolean;
+  public size: ThumbnailSize | null;
+  public setSize(size: ThumbnailSize | ThumbnailSizes | null): this;
+  public toJSON(): APIThumbnailComponent;
 }
 
 export class SectionComponent<
   AccessoryType extends MessageButton | ThumbnailComponent = MessageButton | ThumbnailComponent,
 > extends BaseMessageComponent {
-  public constructor(data?: SectionComponent<AccessoryType> | APISectionComponent);
+  public constructor(data?: SectionComponent<AccessoryType> | APISectionComponent, client?: Client | null);
   public components: TextDisplayComponent[];
-  public accessory: AccessoryType[];
+  public accessory: AccessoryType | null;
   public toJSON(): APISectionComponent;
 }
 
@@ -2459,12 +2583,172 @@ export type ComponentInContainer =
   | TextDisplayComponent;
 
 export class ContainerComponent extends BaseMessageComponent {
-  public constructor(data?: ComponentInContainer | APIContainerComponent);
+  public constructor(data?: ContainerComponent | APIContainerComponent, client?: Client | null);
   public components: ComponentInContainer[];
   public accentColor: number | null;
   public readonly hexAccentColor: HexColorString | null;
   public spoiler: boolean;
   public toJSON(): APIContainerComponent;
+}
+
+export type LabelChildComponent =
+  | TextInputComponent
+  | MessageSelectMenu
+  | FileUploadComponent
+  | RadioGroupComponent
+  | CheckboxGroupComponent
+  | CheckboxComponent
+  | ColorPickerComponent;
+
+export class LabelComponent extends BaseMessageComponent {
+  public constructor(data?: LabelComponent | APILabelComponent, client?: Client | null);
+  public type: 'LABEL';
+  public label: string | null;
+  public description: string | null;
+  public component: LabelChildComponent | null;
+  public setLabel(label: string): this;
+  public setDescription(description: string | null): this;
+  public setComponent(component: LabelChildComponent | Record<string, unknown> | null): this;
+  public toJSON(): APILabelComponent;
+}
+
+export class FileUploadComponent extends BaseMessageComponent {
+  public constructor(data?: FileUploadComponent | APIFileUploadComponent);
+  public type: 'FILE_UPLOAD';
+  public customId: string | null;
+  public minValues: number | null;
+  public maxValues: number | null;
+  public fileTypes: string[] | null;
+  public required: boolean;
+  public values: Snowflake[];
+  public setCustomId(customId: string): this;
+  public setMinValues(minValues: number | null): this;
+  public setMaxValues(maxValues: number | null): this;
+  public setFileTypes(fileTypes: string[] | null): this;
+  public setRequired(required?: boolean): this;
+  public setValues(values: Snowflake[]): this;
+  public toJSON(): APIFileUploadComponent;
+}
+
+export interface RadioGroupOption {
+  value: string;
+  label: string;
+  description?: string | null;
+  default?: boolean;
+}
+
+export class RadioGroupComponent extends BaseMessageComponent {
+  public constructor(data?: RadioGroupComponent | APIRadioGroupComponent);
+  public type: 'RADIO_GROUP';
+  public customId: string | null;
+  public options: RadioGroupOption[];
+  public required: boolean;
+  public value: string | null;
+  public setCustomId(customId: string): this;
+  public setOptions(options: RadioGroupOption[]): this;
+  public setRequired(required?: boolean): this;
+  public setValue(value: string | null): this;
+  public toJSON(): APIRadioGroupComponent;
+}
+
+export interface CheckboxGroupOption {
+  value: string;
+  label: string;
+  description?: string | null;
+  default?: boolean;
+}
+
+export class CheckboxGroupComponent extends BaseMessageComponent {
+  public constructor(data?: CheckboxGroupComponent | APICheckboxGroupComponent);
+  public type: 'CHECKBOX_GROUP';
+  public customId: string | null;
+  public options: CheckboxGroupOption[];
+  public minValues: number | null;
+  public maxValues: number | null;
+  public required: boolean;
+  public values: string[];
+  public setCustomId(customId: string): this;
+  public setOptions(options: CheckboxGroupOption[]): this;
+  public setMinValues(minValues: number | null): this;
+  public setMaxValues(maxValues: number | null): this;
+  public setRequired(required?: boolean): this;
+  public setValues(values: string[]): this;
+  public toJSON(): APICheckboxGroupComponent;
+}
+
+export class CheckboxComponent extends BaseMessageComponent {
+  public constructor(data?: CheckboxComponent | APICheckboxComponent);
+  public type: 'CHECKBOX';
+  public customId: string | null;
+  public default: boolean;
+  public value: boolean;
+  public setCustomId(customId: string): this;
+  public setDefault(isDefault?: boolean): this;
+  public setValue(value: boolean): this;
+  public toJSON(): APICheckboxComponent;
+}
+
+export class ColorPickerComponent extends BaseMessageComponent {
+  public constructor(data?: ColorPickerComponent | APIColorPickerComponent);
+  public type: 'COLOR_PICKER';
+  public customId: string | null;
+  public required: boolean;
+  public default: number | null;
+  public value: number | null;
+  public setCustomId(customId: string): this;
+  public setRequired(required?: boolean): this;
+  public setDefault(color: ColorResolvable | null): this;
+  public setValue(color: ColorResolvable | null): this;
+  public toJSON(): APIColorPickerComponent;
+}
+
+export interface CollapsibleItem {
+  label: string | null;
+  description?: string | null;
+  expanded?: boolean;
+  components: BaseMessageComponent[];
+}
+
+export class CollapsibleComponent extends BaseMessageComponent {
+  public constructor(data?: CollapsibleComponent | APICollapsibleComponent, client?: Client | null);
+  public type: 'COLLAPSIBLE';
+  public items: CollapsibleItem[];
+  public setItems(items: CollapsibleItem[]): this;
+  public toJSON(): APICollapsibleComponent;
+}
+
+export interface OverflowMenuGroup {
+  label?: string | null;
+  components: MenuActionItemComponent[];
+}
+
+export class OverflowMenuComponent extends BaseMessageComponent {
+  public constructor(data?: OverflowMenuComponent | APIOverflowMenuComponent, client?: Client | null);
+  public type: 'OVERFLOW_MENU';
+  public groups: OverflowMenuGroup[];
+  public setGroups(groups: OverflowMenuGroup[]): this;
+  public toJSON(): APIOverflowMenuComponent;
+}
+
+export class MenuActionItemComponent extends BaseMessageComponent {
+  public constructor(data?: MenuActionItemComponent | APIMenuActionItemComponent);
+  public type: 'MENU_ACTION_ITEM';
+  public customId: string | null;
+  public url: string | null;
+  public label: string | null;
+  public description: string | null;
+  public emoji: APIPartialEmoji | null;
+  public disabled: boolean;
+  public style: MenuActionItemStyle | null;
+  public setCustomId(customId: string): this;
+  public setURL(url: string): this;
+  public setLabel(label: string): this;
+  public setDescription(description: string | null): this;
+  public setEmoji(emoji: EmojiIdentifierResolvable | null): this;
+  public setDisabled(disabled?: boolean): this;
+  public setStyle(style: MenuActionItemStyle | MenuActionItemStyles): this;
+  public toJSON(): APIMenuActionItemComponent;
+  private static resolveStyle(style: MenuActionItemStyle | MenuActionItemStyles): MenuActionItemStyle;
 }
 
 export class MessageCollector extends Collector<Snowflake, Message> {
@@ -2486,9 +2770,9 @@ export class MessageComponentInteraction<Cached extends CacheType = CacheType> e
   public readonly component: CacheTypeReducer<
     Cached,
     MessageActionRowComponent,
-    Exclude<APIMessageComponent, APIActionRowComponent<APIMessageActionRowComponent>>,
-    MessageActionRowComponent | Exclude<APIMessageComponent, APIActionRowComponent<APIMessageActionRowComponent>>,
-    MessageActionRowComponent | Exclude<APIMessageComponent, APIActionRowComponent<APIMessageActionRowComponent>>
+    Exclude<APIMessageComponent, APIActionRowComponent<APIComponentInMessageActionRow>>,
+    MessageActionRowComponent | Exclude<APIMessageComponent, APIActionRowComponent<APIComponentInMessageActionRow>>,
+    MessageActionRowComponent | Exclude<APIMessageComponent, APIActionRowComponent<APIComponentInMessageActionRow>>
   >;
   public componentType: Exclude<MessageComponentType, 'ACTION_ROW'>;
   public customId: string;
@@ -2534,11 +2818,14 @@ export class MessageEmbed {
   private _fieldEquals(field: EmbedField, other: EmbedField): boolean;
 
   public constructor(data?: MessageEmbed | MessageEmbedOptions | APIEmbed);
+  public readonly audio: MessageEmbedAudio | null;
   public author: MessageEmbedAuthor | null;
   public color: number | null;
+  public readonly components: Record<string, unknown>[];
   public readonly createdAt: Date | null;
   public description: string | null;
   public fields: EmbedField[];
+  public flags: Readonly<EmbedFlags> | null;
   public footer: MessageEmbedFooter | null;
   public readonly hexColor: HexColorString | null;
   public image: MessageEmbedImage | null;
@@ -2627,6 +2914,15 @@ export class SessionManager extends CachedManager<string, Session, any> {
   public logoutAllDevices(): Promise<void>;
 }
 
+export interface CancelSubscriptionOptions {
+  currency?: string;
+  locationStack?: string[];
+  expectedInvoicePrice?: Record<string, unknown>;
+  expectedRenewalPrice?: Record<string, unknown>;
+  paymentSourceToken?: string | null;
+  gatewayCheckoutContext?: Record<string, unknown> | null;
+}
+
 export class BillingManager extends BaseManager {
   constructor(client: Client);
   public paymentSources: Collection<Snowflake, object>;
@@ -2635,6 +2931,10 @@ export class BillingManager extends BaseManager {
   public fetchGuildBoosts(): Promise<Collection<Snowflake, GuildBoost>>;
   public currentSubscription: Collection<Snowflake, object>;
   public fetchCurrentSubscription(): Promise<Collection<Snowflake, object>>;
+  public cancelSubscription(
+    subscriptionId: Snowflake,
+    options?: CancelSubscriptionOptions,
+  ): Promise<Record<string, unknown>>;
 }
 
 export class Session extends Base {
@@ -2651,6 +2951,293 @@ export interface SessionClientInfo {
   location?: string;
   platform?: string;
   os?: string;
+}
+
+export type QuestTaskType = `${QuestTaskTypes}`;
+
+export interface QuestFetchOptions {
+  fetchExcluded?: boolean;
+}
+
+export interface QuestEnrollOptions {
+  isAndroid?: boolean;
+  location?: number;
+}
+
+export interface QuestHeartbeatOptions {
+  applicationId?: Snowflake;
+  streamKey?: string;
+  terminal?: boolean;
+}
+
+export interface QuestClaimRewardOptions {
+  platform?: number;
+  location?: number;
+}
+
+export interface QuestProgressEvent {
+  quest: Quest;
+  taskType: string | null;
+  current: number;
+  target: number;
+  completed: boolean;
+}
+
+export interface QuestCompleteOptions {
+  streamKey?: string;
+  signal?: AbortSignal;
+  onProgress?: (progress: QuestProgressEvent) => unknown;
+}
+
+export class Quest extends Base {
+  public constructor(client: Client, data: Record<string, unknown>);
+  public id: Snowflake;
+  public config: Record<string, any> | null;
+  public userStatus: Record<string, any> | null;
+  public targetedContent: number | null;
+  public preview: boolean;
+  public trafficMetadataRaw: string | null;
+  public trafficMetadataSealed: string | null;
+  public readonly name: string | null;
+  public readonly applicationId: Snowflake | null;
+  public readonly applicationName: string | null;
+  public readonly taskConfig: Record<string, any> | null;
+  public readonly taskType: QuestTaskType | string | null;
+  public readonly target: number | null;
+  public readonly progress: number;
+  public readonly startsAt: Date | null;
+  public readonly expiresAt: Date | null;
+  public readonly enrolledAt: Date | null;
+  public readonly completedAt: Date | null;
+  public readonly claimedAt: Date | null;
+  public readonly isEnrolled: boolean;
+  public readonly isCompleted: boolean;
+  public readonly hasClaimedRewards: boolean;
+  public readonly needsAndroidEnroll: boolean;
+  public isExpired(reference?: Date): boolean;
+  public enroll(options?: QuestEnrollOptions): Promise<Quest>;
+  public sendVideoProgress(timestamp: number): Promise<Record<string, any>>;
+  public sendHeartbeat(options?: QuestHeartbeatOptions): Promise<Record<string, any>>;
+  public claimReward(options?: QuestClaimRewardOptions): Promise<Record<string, any>>;
+  public complete(options?: QuestCompleteOptions): Promise<Quest>;
+  public toJSON(): Record<string, unknown>;
+}
+
+export interface QuestSummary {
+  id: Snowflake;
+  name: string | null;
+  taskType: QuestTaskType | string | null;
+  progress: number;
+  target: number | null;
+  enrolled: boolean;
+  completed: boolean;
+  claimed: boolean;
+  expiresAt: Date | null;
+}
+
+export class QuestManager extends CachedManager<Snowflake, Quest, Quest | Snowflake> {
+  private constructor(client: Client, iterable?: Iterable<Record<string, unknown>>);
+  public enrollmentBlockedUntil: Date | null;
+  public readonly isEnrollmentBlocked: boolean;
+  public fetch(options?: QuestFetchOptions): Promise<Collection<Snowflake, Quest>>;
+  public fetchQuest(id: Snowflake): Promise<Quest>;
+  public fetchApplications(ids: Snowflake[]): Promise<Record<string, any>[]>;
+  public enroll(quest: Quest | Snowflake, options?: QuestEnrollOptions): Promise<Quest>;
+  public sendVideoProgress(quest: Quest | Snowflake, timestamp: number): Promise<Record<string, any>>;
+  public sendHeartbeat(quest: Quest | Snowflake, options?: QuestHeartbeatOptions): Promise<Record<string, any>>;
+  public claimReward(quest: Quest | Snowflake, options?: QuestClaimRewardOptions): Promise<Record<string, any>>;
+  public complete(quest: Quest | Snowflake, options?: QuestCompleteOptions): Promise<Quest>;
+  public getValidToDo(reference?: Date): Collection<Snowflake, Quest>;
+  public getCompleted(): Collection<Snowflake, Quest>;
+  public getClaimable(): Collection<Snowflake, Quest>;
+  public getExpired(reference?: Date): Collection<Snowflake, Quest>;
+  public summary(): QuestSummary[];
+}
+
+export type GatewayCapabilitiesString =
+  | 'LAZY_USER_NOTES'
+  | 'NO_AFFINE_USER_IDS'
+  | 'VERSIONED_READ_STATES'
+  | 'VERSIONED_USER_GUILD_SETTINGS'
+  | 'DEDUPE_USER_OBJECTS'
+  | 'PRIORITIZED_READY_PAYLOAD'
+  | 'MULTIPLE_GUILD_EXPERIMENT_POPULATIONS'
+  | 'NON_CHANNEL_READ_STATES'
+  | 'AUTH_TOKEN_REFRESH'
+  | 'USER_SETTINGS_PROTO'
+  | 'CLIENT_STATE_V2'
+  | 'PASSIVE_GUILD_UPDATE'
+  | 'AUTO_CALL_CONNECT'
+  | 'DEBOUNCE_MESSAGE_REACTIONS'
+  | 'PASSIVE_GUILD_UPDATE_V2'
+  | 'AUTO_LOBBY_CONNECT';
+
+export type GatewayCapabilitiesResolvable = BitFieldResolvable<GatewayCapabilitiesString, number>;
+
+export class GatewayCapabilities extends BitField<GatewayCapabilitiesString> {
+  public static FLAGS: Record<GatewayCapabilitiesString, number>;
+  public static ALL: number;
+}
+
+export interface OAuth2RPCDefaults {
+  readonly API_BASE: string;
+  readonly GATEWAY_URL: string;
+  readonly GATEWAY_VERSION: number;
+  readonly USER_AGENT: string;
+  readonly SUPER_PROPERTIES: Readonly<Record<string, unknown>>;
+  readonly SCOPES: readonly string[];
+  readonly HELLO_TIMEOUT_MS: number;
+}
+
+export interface OAuth2TokenResponse {
+  token_type: string;
+  access_token: string;
+  expires_in: number;
+  refresh_token: string;
+  scope: string;
+  id_token?: string;
+}
+
+export interface OAuth2AuthorizationURLOptions {
+  clientId: Snowflake;
+  redirectUri: string;
+  scopes?: string[] | string;
+  state?: string;
+  platform?: 'web' | 'android';
+}
+
+export interface OAuth2AuthorizationURLResult {
+  url: string;
+  state: string;
+  codeVerifier: string;
+  codeChallenge: string;
+}
+
+export interface OAuth2ExchangeCodeOptions {
+  clientId: Snowflake;
+  code: string;
+  codeVerifier: string;
+  redirectUri: string;
+  apiBase?: string;
+}
+
+export interface OAuth2RefreshTokenOptions {
+  clientId: Snowflake;
+  refreshToken: string;
+  tokenType?: string;
+  accessToken?: string;
+  apiBase?: string;
+}
+
+export interface OAuth2RPCSession {
+  sessionId: string | null;
+  resumeGatewayUrl: string | null;
+  seq: number | null;
+}
+
+export interface OAuth2RPCClientOptions {
+  token?: string;
+  tokenType?: string;
+  accessToken?: string;
+  refreshToken?: string | null;
+  clientId?: Snowflake | null;
+  gatewayUrl?: string;
+  apiBase?: string;
+  version?: number;
+  session?: Partial<OAuth2RPCSession> | null;
+  capabilities?: GatewayCapabilitiesResolvable;
+  intents?: BitFieldResolvable<IntentsString, number>;
+  helloTimeoutMs?: number;
+  superProperties?: Record<string, unknown>;
+  userAgent?: string;
+}
+
+export interface OAuth2RPCPresenceData {
+  activities?: (Activity | RichPresence | SpotifyRPC | CustomStatus | Record<string, unknown>)[];
+  status?: PresenceStatusData;
+  afk?: boolean;
+  since?: number | null;
+}
+
+export interface OAuth2RPCConnectOptions {
+  token?: string;
+  gatewayUrl?: string;
+  version?: number;
+  session?: Partial<OAuth2RPCSession> | null;
+  capabilities?: GatewayCapabilitiesResolvable;
+  intents?: BitFieldResolvable<IntentsString, number>;
+  properties?: Record<string, unknown>;
+  wsHeaders?: Record<string, string>;
+  helloTimeoutMs?: number;
+  signal?: AbortSignal;
+}
+
+export interface OAuth2RPCCloseEvent {
+  code: number;
+  reason: string;
+  resumable: boolean;
+  session: OAuth2RPCSession | null;
+}
+
+export interface OAuth2RPCClientEvents {
+  open: [];
+  hello: [data: { heartbeat_interval: number; [key: string]: unknown }];
+  identify: [];
+  resume: [];
+  ready: [data: Record<string, unknown>];
+  resumed: [data: unknown];
+  dispatch: [event: string, data: unknown, seq: number | null];
+  packet: [packet: Record<string, unknown>];
+  sent: [payload: Record<string, unknown>];
+  session: [session: OAuth2RPCSession];
+  invalidSession: [resumable: boolean];
+  close: [event: OAuth2RPCCloseEvent];
+  error: [error: Error];
+  debug: [message: string];
+}
+
+export class OAuth2RPCClient extends EventEmitter {
+  public static DEFAULTS: OAuth2RPCDefaults;
+  public static createAuthorizationURL(options: OAuth2AuthorizationURLOptions): OAuth2AuthorizationURLResult;
+  public static exchangeCode(options: OAuth2ExchangeCodeOptions): Promise<OAuth2TokenResponse>;
+  public static refreshToken(options: OAuth2RefreshTokenOptions): Promise<OAuth2TokenResponse>;
+  public constructor(options?: OAuth2RPCClientOptions);
+  public clientId: Snowflake | null;
+  public tokenType: string;
+  public accessToken: string | null;
+  public refreshTokenValue: string | null;
+  public token: string;
+  public apiBase: string;
+  public gatewayUrl: string;
+  public version: number;
+  public helloTimeoutMs: number;
+  public capabilities: GatewayCapabilitiesResolvable | null;
+  public intents: BitFieldResolvable<IntentsString, number> | null;
+  public superProperties: Record<string, unknown>;
+  public userAgent: string;
+  public user: Record<string, unknown> | null;
+  public readonly latency: number | null;
+  public readonly sessionId: string | null;
+  public getSession(): OAuth2RPCSession | null;
+  public refresh(overrides?: Partial<OAuth2RefreshTokenOptions>): Promise<OAuth2TokenResponse>;
+  public fetchUser(): Promise<Record<string, unknown>>;
+  public getExternalAssets(applicationId: Snowflake, ...images: string[]): Promise<ExternalAssets[]>;
+  public connect(options?: OAuth2RPCConnectOptions): Promise<void>;
+  public setPresence(data?: OAuth2RPCPresenceData): boolean;
+  public send(op: number, d: unknown): boolean;
+  public destroy(code?: number, reason?: string): void;
+  public on<K extends keyof OAuth2RPCClientEvents>(
+    event: K,
+    listener: (...args: OAuth2RPCClientEvents[K]) => Awaitable<void>,
+  ): this;
+  public on(event: string | symbol, listener: (...args: any[]) => Awaitable<void>): this;
+  public once<K extends keyof OAuth2RPCClientEvents>(
+    event: K,
+    listener: (...args: OAuth2RPCClientEvents[K]) => Awaitable<void>,
+  ): this;
+  public once(event: string | symbol, listener: (...args: any[]) => Awaitable<void>): this;
+  public emit<K extends keyof OAuth2RPCClientEvents>(event: K, ...args: OAuth2RPCClientEvents[K]): boolean;
+  public emit(event: string | symbol, ...args: any[]): boolean;
 }
 
 export class GuildBoost extends Base {
@@ -2756,6 +3343,7 @@ export interface ReactionCountDetailsData {
 export interface MessageReactionEventDetails {
   type: ReactionType;
   burst: boolean;
+  messageAuthorId: Snowflake | null;
 }
 
 export class MessageSelectMenu extends BaseMessageComponent {
@@ -2768,6 +3356,7 @@ export class MessageSelectMenu extends BaseMessageComponent {
   public options: MessageSelectOption[];
   public placeholder: string | null;
   public type: SelectMenuComponentType;
+  public values: string[];
   public addOptions(...options: MessageSelectOptionData[] | MessageSelectOptionData[][]): this;
   public setOptions(...options: MessageSelectOptionData[] | MessageSelectOptionData[][]): this;
   public setCustomId(customId: string): this;
@@ -2775,6 +3364,7 @@ export class MessageSelectMenu extends BaseMessageComponent {
   public setMaxValues(maxValues: number): this;
   public setMinValues(minValues: number): this;
   public setPlaceholder(placeholder: string): this;
+  public setValues(...values: (string | string[])[]): this;
   public spliceOptions(
     index: number,
     deleteCount: number,
@@ -2784,8 +3374,8 @@ export class MessageSelectMenu extends BaseMessageComponent {
 }
 
 export class Modal {
-  public constructor(data?: Modal | ModalOptions);
-  public components: MessageActionRow<ModalActionRowComponent>[];
+  public constructor(data?: Modal | ModalOptions, client?: Client | null);
+  public components: (MessageActionRow<ModalActionRowComponent> | LabelComponent | TextDisplayComponent)[];
   public customId: string | null;
   public title: string | null;
   public readonly isMessage: false;
@@ -2807,8 +3397,8 @@ export class Poll extends Base {
   public readonly message: Message;
   public question: PollQuestionMedia;
   public answers: Collection<number, PollAnswer>;
-  public expiresTimestamp: number;
-  public get expiresAt(): Date;
+  public expiresTimestamp: number | null;
+  public get expiresAt(): Date | null;
   public allowMultiselect: boolean;
   public layoutType: PollLayoutTypes;
   public resultsFinalized: boolean;
@@ -2862,8 +3452,9 @@ export class ModalSubmitFieldsResolver {
   public getTextInputValue(customId: string): string;
 }
 
-export interface ModalMessageModalSubmitInteraction<Cached extends CacheType = CacheType>
-  extends ModalSubmitInteraction<Cached> {
+export interface ModalMessageModalSubmitInteraction<
+  Cached extends CacheType = CacheType,
+> extends ModalSubmitInteraction<Cached> {
   message: GuildCacheMessage<Cached>;
   channelId: Snowflake;
   update(options: InteractionUpdateOptions & { fetchReply: true }): Promise<GuildCacheMessage<Cached>>;
@@ -2931,7 +3522,8 @@ export class GroupDMChannel extends TextBasedChannelMixin(Channel, [
   public readonly recipients: Collection<Snowflake, User>;
   public readonly owner: User;
   public iconURL(options?: StaticImageURLOptions): string | null;
-  public leave(slient?: boolean): Promise<this>;
+  public delete(silent?: boolean): Promise<this>;
+  public leave(silent?: boolean): Promise<this>;
   public edit(data: GroupDMChannelEditData): Promise<this>;
   public setIcon(icon: BufferResolvable | Base64Resolvable | null): Promise<this>;
   public setName(name: string): Promise<this>;
@@ -2940,9 +3532,12 @@ export class GroupDMChannel extends TextBasedChannelMixin(Channel, [
   public removeUser(user: UserResolvable): Promise<this>;
   public getInvite(): Promise<Invite>;
   public fetchAllInvite(): Promise<Collection<string, Invite>>;
+  public removeInvite(invite: InviteResolvable): Promise<this>;
+  /** @deprecated Use {@link GroupDMChannel.removeInvite} instead. */
   public deleteInvite(invite: InviteResolvable): Promise<this>;
   public sync(): void;
   public ring(recipients?: UserResolvable[]): Promise<void>;
+  public stopRinging(recipients?: UserResolvable[] | null): Promise<void>;
   public readonly voiceAdapterCreator: InternalDiscordGatewayAdapterCreator;
   public readonly shard: WebSocketShard;
   public readonly voiceUsers: Collection<Snowflake, User>;
@@ -3033,8 +3628,10 @@ export class RichPresenceAssets {
   public readonly activity: Activity;
   public largeImage: Snowflake | null;
   public largeText: string | null;
+  public largeUrl: string | null;
   public smallImage: Snowflake | null;
   public smallText: string | null;
+  public smallUrl: string | null;
   public largeImageURL(options?: StaticImageURLOptions): string | null;
   public smallImageURL(options?: StaticImageURLOptions): string | null;
   public static parseImage(image: string): string | null;
@@ -3053,8 +3650,8 @@ export interface RoleColors {
 
 export interface RoleColorsResolvable {
   primaryColor: ColorResolvable;
-  secondaryColor?: ColorResolvable;
-  tertiaryColor?: ColorResolvable;
+  secondaryColor?: ColorResolvable | null;
+  tertiaryColor?: ColorResolvable | null;
 }
 
 export class Role extends Base {
@@ -3772,7 +4369,7 @@ export class User extends PartialTextBasedChannel(Base) {
   public readonly friendNickname: string | null | undefined;
   public primaryGuild: UserPrimaryGuild | null;
   /** @deprecated Use {@link User.primaryGuild} instead */
-  public clan: PrimaryGuild | null;
+  public clan: UserPrimaryGuild | null;
   public avatarURL(options?: ImageURLOptions): string | null;
   public avatarDecorationURL(): string | null;
   public bannerURL(options?: ImageURLOptions): string | null;
@@ -3787,8 +4384,45 @@ export class User extends PartialTextBasedChannel(Base) {
   public setNote(note: string | null | undefined): Promise<this>;
   public toString(): UserMention;
   public getProfile(guildId?: Snowflake): Promise<any>;
+  public fetchProfile(options?: FetchUserProfileOptions): Promise<UserProfile>;
   public sendFriendRequest(): Promise<boolean>;
   public deleteRelationship(): Promise<boolean>;
+}
+
+export interface FetchUserProfileOptions {
+  withMutualGuilds?: boolean;
+  withMutualFriends?: boolean;
+  withMutualFriendsCount?: boolean;
+  guild?: GuildResolvable;
+}
+
+export class UserProfile extends Base {
+  public constructor(client: Client, data: Record<string, unknown>, guild?: Guild | null);
+  public guild: Guild | null;
+  public user: User | null;
+  public connectedAccounts: Record<string, unknown>[];
+  public premiumSinceTimestamp: number | null;
+  public readonly premiumSince: Date | null;
+  public premiumType: number | null;
+  public premiumGuildSinceTimestamp: number | null;
+  public readonly premiumGuildSince: Date | null;
+  public profileThemesExperimentBucket: number | null;
+  public mutualGuilds: Record<string, unknown>[] | null;
+  public mutualFriends: Collection<Snowflake, User> | null;
+  public mutualFriendsCount: number | null;
+  public userProfile: Record<string, unknown> | null;
+  public guildMemberProfile: Record<string, unknown> | null;
+  public guildMember: GuildMember | null;
+  public badges: Record<string, unknown>[];
+  public guildBadges: Record<string, unknown>[];
+  public legacyUsername: string | null;
+  public application: Record<string, unknown> | null;
+  public readonly id: Snowflake | null;
+  public readonly bio: string | null;
+  public readonly pronouns: string | null;
+  public readonly themeColors: number[] | null;
+  public readonly popoutAnimationParticleType: string | null;
+  public toJSON(): Record<string, unknown>;
 }
 
 export class UserContextMenuInteraction<Cached extends CacheType = CacheType> extends ContextMenuInteraction<Cached> {
@@ -4240,17 +4874,33 @@ export const Constants: {
     TERTIARY: 16_761_760;
   };
   IntegrationExpireBehaviors: IntegrationExpireBehaviors[];
+  InviteTargetUsersJobStatuses: EnumHolder<typeof InviteTargetUsersJobStatuses>;
+  MenuActionItemStyles: EnumHolder<typeof MenuActionItemStyles>;
+  BaseThemeTypes: EnumHolder<typeof BaseThemeTypes>;
+  ThumbnailSizes: EnumHolder<typeof ThumbnailSizes>;
   SelectMenuComponentTypes: EnumHolder<typeof SelectMenuComponentTypes>;
   RelationshipTypes: EnumHolder<typeof RelationshipTypes>;
   MembershipStates: EnumHolder<typeof MembershipStates>;
   MessageButtonStyles: EnumHolder<typeof MessageButtonStyles>;
   MessageComponentTypes: EnumHolder<typeof MessageComponentTypes>;
+  MessageReferenceTypes: EnumHolder<typeof MessageReferenceTypes>;
   MessageTypes: MessageType[];
   MFALevels: EnumHolder<typeof MFALevels>;
   NSFWLevels: EnumHolder<typeof NSFWLevels>;
   Opcodes: ConstantsOpcodes;
   VoiceOpcodes: ConstantsVoiceOpcodes;
   OverwriteTypes: EnumHolder<typeof OverwriteTypes>;
+  PollLayoutTypes: EnumHolder<typeof PollLayoutTypes>;
+  ReactionTypes: EnumHolder<typeof ReactionTypes>;
+  SeparatorSpacingSizes: EnumHolder<typeof SeparatorSpacingSizes>;
+  SortOrderTypes: EnumHolder<typeof SortOrderTypes>;
+  ForumLayoutTypes: EnumHolder<typeof ForumLayoutTypes>;
+  QuestTaskTypes: Record<QuestTaskType, QuestTaskType>;
+  QuestContentTypes: {
+    QUEST_HOME_DESKTOP: QuestContentTypes.QUEST_HOME_DESKTOP;
+    QUEST_HOME_MOBILE: QuestContentTypes.QUEST_HOME_MOBILE;
+  };
+  SDKDefaults: OAuth2RPCDefaults;
   Package: {
     [key: string]: unknown;
     bugs: { url: string };
@@ -4287,13 +4937,23 @@ export const Constants: {
   VerificationLevels: EnumHolder<typeof VerificationLevels>;
   VideoQualityModes: EnumHolder<typeof VideoQualityModes>;
   VoiceBasedChannelTypes: VoiceBasedChannelTypes[];
+  VoiceCloseCodes: ConstantsVoiceCloseCodes;
   WebhookTypes: EnumHolder<typeof WebhookTypes>;
   WSCodes: {
     1_000: 'WS_CLOSE_REQUESTED';
     1_011: 'INTERNAL_ERROR';
+    4_000: 'UNKNOWN_ERROR';
+    4_001: 'UNKNOWN_OPCODE';
+    4_002: 'DECODE_ERROR';
+    4_003: 'NOT_AUTHENTICATED';
     4_004: 'TOKEN_INVALID';
+    4_005: 'ALREADY_AUTHENTICATED';
+    4_007: 'INVALID_SEQ';
+    4_008: 'RATE_LIMITED';
+    4_009: 'SESSION_TIMED_OUT';
     4_010: 'SHARDING_INVALID';
     4_011: 'SHARDING_REQUIRED';
+    4_012: 'INVALID_API_VERSION';
     4_013: 'INVALID_INTENTS';
     4_014: 'DISALLOWED_INTENTS';
   };
@@ -4331,10 +4991,7 @@ export abstract class CachedManager<K, Holds, R> extends DataManager<K, Holds, R
 }
 
 export type ApplicationCommandDataResolvable =
-  | ApplicationCommandData
-  | RESTPostAPIApplicationCommandsJSONBody
-  | SlashCommandBuilder
-  | ContextMenuCommandBuilder;
+  ApplicationCommandData | RESTPostAPIApplicationCommandsJSONBody | SlashCommandBuilder | ContextMenuCommandBuilder;
 
 export class ApplicationCommandManager<
   ApplicationCommandScope = ApplicationCommand<{ guild: GuildResolvable }>,
@@ -4835,19 +5492,42 @@ export class MessageManager extends CachedManager<Snowflake, Message, MessageRes
 }
 
 export interface MessageSearchOptions {
-  authors: UserResolvable[];
-  content: string;
-  mentions: UserResolvable[];
-  has: ('link' | 'embed' | 'file' | 'video' | 'image' | 'sound' | 'sticker')[];
-  maxId: Snowflake;
-  minId: Snowflake;
-  channels: TextChannelResolvable[];
-  pinned: boolean;
-  nsfw: boolean;
-  offset: number;
-  limit: number;
-  sortBy: 'relevant' | 'timestamp';
-  sortOrder: 'asc' | 'desc';
+  authors?: UserResolvable[];
+  authorType?: string | string[];
+  content?: string;
+  mentions?: UserResolvable[];
+  has?: (
+    | 'link'
+    | 'embed'
+    | 'file'
+    | 'video'
+    | 'image'
+    | 'sound'
+    | 'sticker'
+    | 'poll'
+    | 'snapshot'
+    | 'forward'
+    | '-link'
+    | '-embed'
+    | '-file'
+    | '-video'
+    | '-image'
+    | '-sound'
+    | '-sticker'
+    | '-poll'
+    | '-snapshot'
+    | '-forward'
+  )[];
+  embedType?: string | string[];
+  maxId?: Snowflake;
+  minId?: Snowflake;
+  channels?: TextChannelResolvable[];
+  pinned?: boolean;
+  nsfw?: boolean;
+  offset?: number;
+  limit?: number;
+  sortBy?: 'relevance' | 'relevant' | 'timestamp';
+  sortOrder?: 'asc' | 'desc';
 }
 
 export interface MessageSearchResult {
@@ -4985,6 +5665,7 @@ export class UserManager extends CachedManager<Snowflake, User, UserResolvable> 
   public createDM(user: UserResolvable, options?: BaseFetchOptions): Promise<DMChannel>;
   public deleteDM(user: UserResolvable): Promise<DMChannel>;
   public fetch(user: UserResolvable, options?: BaseFetchOptions): Promise<User>;
+  public fetchProfile(user: UserResolvable, options?: FetchUserProfileOptions): Promise<UserProfile>;
   public send(user: UserResolvable, options: string | MessagePayload | MessageOptions): Promise<Message>;
 }
 
@@ -5101,18 +5782,12 @@ export interface AddGuildMemberOptions {
   fetchWhenExisting?: boolean;
 }
 
-export type AllowedImageFormat = 'webp' | 'png' | 'jpg' | 'jpeg';
+export type AllowedImageFormat = 'webp' | 'png' | 'jpg' | 'jpeg' | 'avif';
 
 export type AllowedImageSize = 16 | 32 | 56 | 64 | 96 | 128 | 256 | 300 | 512 | 600 | 1024 | 2048 | 4096;
 
 export type AllowedPartial =
-  | User
-  | Channel
-  | GuildMember
-  | Message
-  | MessageReaction
-  | GuildScheduledEvent
-  | ThreadMember;
+  User | Channel | GuildMember | Message | MessageReaction | GuildScheduledEvent | ThreadMember;
 
 export type AllowedThreadTypeForNewsChannel = 'GUILD_NEWS_THREAD' | 10;
 
@@ -5306,15 +5981,10 @@ export type CommandOptionDataTypeResolvable = ApplicationCommandOptionType | App
 export type CommandOptionChannelResolvableType = ApplicationCommandOptionTypes.CHANNEL | 'CHANNEL';
 
 export type CommandOptionChoiceResolvableType =
-  | ApplicationCommandOptionTypes.STRING
-  | 'STRING'
-  | CommandOptionNumericResolvableType;
+  ApplicationCommandOptionTypes.STRING | 'STRING' | CommandOptionNumericResolvableType;
 
 export type CommandOptionNumericResolvableType =
-  | ApplicationCommandOptionTypes.NUMBER
-  | 'NUMBER'
-  | ApplicationCommandOptionTypes.INTEGER
-  | 'INTEGER';
+  ApplicationCommandOptionTypes.NUMBER | 'NUMBER' | ApplicationCommandOptionTypes.INTEGER | 'INTEGER';
 
 export type CommandOptionSubOptionResolvableType =
   | ApplicationCommandOptionTypes.SUB_COMMAND
@@ -5352,9 +6022,7 @@ export interface ChatInputApplicationCommandData extends BaseApplicationCommandD
 }
 
 export type ApplicationCommandData =
-  | UserApplicationCommandData
-  | MessageApplicationCommandData
-  | ChatInputApplicationCommandData;
+  UserApplicationCommandData | MessageApplicationCommandData | ChatInputApplicationCommandData;
 
 export interface ApplicationCommandChannelOptionData extends BaseApplicationCommandOptionsData {
   type: CommandOptionChannelResolvableType;
@@ -6028,6 +6696,11 @@ export interface ClientOptions {
   http?: HTTPOptions;
   rejectOnRateLimit?: string[] | ((data: RateLimitData) => boolean | Promise<boolean>);
   TOTPKey?: string;
+  password?: string;
+  mfaHandler?: (mfa: {
+    ticket: string;
+    methods: { type: string; backup_codes_allowed?: boolean }[];
+  }) => Awaitable<{ mfa_type: string; data: string } | null>;
 }
 
 export type ClientPresenceStatus = 'online' | 'idle' | 'dnd';
@@ -6036,6 +6709,7 @@ export interface ClientPresenceStatusData {
   web?: ClientPresenceStatus;
   mobile?: ClientPresenceStatus;
   desktop?: ClientPresenceStatus;
+  vr?: ClientPresenceStatus;
 }
 
 export interface ClientUserEditData {
@@ -6280,6 +6954,25 @@ export interface ConstantsEvents {
   MESSAGE_POLL_VOTE_REMOVE: 'messagePollVoteRemove';
 }
 
+export interface ConstantsVoiceCloseCodes {
+  4001: 'UNKNOWN_OPCODE';
+  4002: 'FAILED_TO_DECODE_PAYLOAD';
+  4003: 'NOT_AUTHENTICATED';
+  4004: 'AUTHENTICATION_FAILED';
+  4005: 'ALREADY_AUTHENTICATED';
+  4006: 'SESSION_NO_LONGER_VALID';
+  4009: 'SESSION_TIMEOUT';
+  4011: 'SERVER_NOT_FOUND';
+  4012: 'UNKNOWN_PROTOCOL';
+  4014: 'DISCONNECTED';
+  4015: 'VOICE_SERVER_CRASHED';
+  4016: 'UNKNOWN_ENCRYPTION_MODE';
+  4017: 'E2EE_REQUIRED';
+  4020: 'BAD_REQUEST';
+  4021: 'RATE_LIMITED';
+  4022: 'CALL_TERMINATED';
+}
+
 export interface ConstantsVoiceOpcodes {
   IDENTIFY: 0;
   SELECT_PROTOCOL: 1;
@@ -6291,12 +6984,26 @@ export interface ConstantsVoiceOpcodes {
   RESUME: 7;
   HELLO: 8;
   RESUMED: 9;
+  CLIENTS_CONNECT: 11;
   SOURCES: 12;
   CLIENT_DISCONNECT: 13;
   SESSION_UPDATE: 14;
   MEDIA_SINK_WANTS: 15;
   VOICE_BACKEND_VERSION: 16;
   CHANNEL_OPTIONS_UPDATE: 17;
+  FLAGS: 18;
+  PLATFORM: 20;
+  DAVE_PREPARE_TRANSITION: 21;
+  DAVE_EXECUTE_TRANSITION: 22;
+  DAVE_TRANSITION_READY: 23;
+  DAVE_PREPARE_EPOCH: 24;
+  DAVE_MLS_EXTERNAL_SENDER: 25;
+  DAVE_MLS_KEY_PACKAGE: 26;
+  DAVE_MLS_PROPOSALS: 27;
+  DAVE_MLS_COMMIT_WELCOME: 28;
+  DAVE_MLS_ANNOUNCE_COMMIT_TRANSITION: 29;
+  DAVE_MLS_WELCOME: 30;
+  DAVE_MLS_INVALID_COMMIT_WELCOME: 31;
 }
 
 export interface ConstantsOpcodes {
@@ -6337,6 +7044,10 @@ export interface ConstantsOpcodes {
   SEARCH_RECENT_MEMBERS: 35;
   REQUEST_CHANNEL_STATUSES: 36;
   GUILD_SUBSCRIPTIONS_BULK: 37;
+  GUILD_CHANNELS_RESYNC: 38;
+  REQUEST_CHANNEL_MEMBER_COUNT: 39;
+  QOS_HEARTBEAT: 40;
+  UPDATE_TIME_SPENT_SESSION_ID: 41;
 }
 
 export interface ConstantsShardEvents {
@@ -6426,10 +7137,7 @@ export interface EmbedFooterData {
 }
 
 export type EmojiIdentifierResolvable =
-  | EmojiResolvable
-  | `${'' | 'a:'}${string}:${Snowflake}`
-  | `<${'' | 'a'}:${string}:${Snowflake}>`
-  | string;
+  EmojiResolvable | `${'' | 'a:'}${string}:${Snowflake}` | `<${'' | 'a'}:${string}:${Snowflake}>` | string;
 
 export type EmojiResolvable = Snowflake | GuildEmoji | ReactionEmoji;
 
@@ -6572,8 +7280,7 @@ export interface FetchThreadMembersWithoutGuildMemberDataOptions {
 }
 
 export type FetchThreadMembersOptions =
-  | FetchThreadMembersWithGuildMemberDataOptions
-  | FetchThreadMembersWithoutGuildMemberDataOptions;
+  FetchThreadMembersWithGuildMemberDataOptions | FetchThreadMembersWithoutGuildMemberDataOptions;
 
 export interface FetchThreadsOptions {
   archived?: FetchArchivedThreadOptions;
@@ -6600,6 +7307,7 @@ interface GuildAuditLogsTypes {
   CHANNEL_OVERWRITE_CREATE: ['CHANNEL', 'CREATE'];
   CHANNEL_OVERWRITE_UPDATE: ['CHANNEL', 'UPDATE'];
   CHANNEL_OVERWRITE_DELETE: ['CHANNEL', 'DELETE'];
+  CHANNEL_POSITION_UPDATE: ['CHANNEL', 'UPDATE'];
   MEMBER_KICK: ['USER', 'DELETE'];
   MEMBER_PRUNE: ['USER', 'DELETE'];
   MEMBER_BAN_ADD: ['USER', 'DELETE'];
@@ -6612,6 +7320,7 @@ interface GuildAuditLogsTypes {
   ROLE_CREATE: ['ROLE', 'CREATE'];
   ROLE_UPDATE: ['ROLE', 'UPDATE'];
   ROLE_DELETE: ['ROLE', 'DELETE'];
+  ROLE_POSITION_UPDATE: ['ROLE', 'UPDATE'];
   INVITE_CREATE: ['INVITE', 'CREATE'];
   INVITE_UPDATE: ['INVITE', 'UPDATE'];
   INVITE_DELETE: ['INVITE', 'DELETE'];
@@ -6641,12 +7350,27 @@ interface GuildAuditLogsTypes {
   THREAD_UPDATE: ['THREAD', 'UPDATE'];
   THREAD_DELETE: ['THREAD', 'DELETE'];
   APPLICATION_COMMAND_PERMISSION_UPDATE: ['APPLICATION_COMMAND_PERMISSION', 'UPDATE'];
+  SOUNDBOARD_SOUND_CREATE: ['SOUNDBOARD_SOUND', 'CREATE'];
+  SOUNDBOARD_SOUND_UPDATE: ['SOUNDBOARD_SOUND', 'UPDATE'];
+  SOUNDBOARD_SOUND_DELETE: ['SOUNDBOARD_SOUND', 'DELETE'];
   AUTO_MODERATION_RULE_CREATE: ['AUTO_MODERATION', 'CREATE'];
   AUTO_MODERATION_RULE_UPDATE: ['AUTO_MODERATION', 'UPDATE'];
   AUTO_MODERATION_RULE_DELETE: ['AUTO_MODERATION', 'DELETE'];
-  AUTO_MODERATION_BLOCK_MESSAGE: ['AUTO_MODERATION', 'CREATE'];
-  AUTO_MODERATION_FLAG_TO_CHANNEL: ['AUTO_MODERATION', 'CREATE'];
-  AUTO_MODERATION_USER_COMMUNICATION_DISABLED: ['AUTO_MODERATION', 'CREATE'];
+  AUTO_MODERATION_BLOCK_MESSAGE: ['USER', 'CREATE'];
+  AUTO_MODERATION_FLAG_TO_CHANNEL: ['USER', 'CREATE'];
+  AUTO_MODERATION_USER_COMMUNICATION_DISABLED: ['USER', 'CREATE'];
+  AUTO_MODERATION_QUARANTINE_USER: ['USER', 'CREATE'];
+  CREATOR_MONETIZATION_REQUEST_CREATED: ['GUILD', 'CREATE'];
+  CREATOR_MONETIZATION_TERMS_ACCEPTED: ['GUILD', 'CREATE'];
+  ONBOARDING_PROMPT_CREATE: ['GUILD_ONBOARDING_PROMPT', 'CREATE'];
+  ONBOARDING_PROMPT_UPDATE: ['GUILD_ONBOARDING_PROMPT', 'UPDATE'];
+  ONBOARDING_PROMPT_DELETE: ['GUILD_ONBOARDING_PROMPT', 'DELETE'];
+  ONBOARDING_CREATE: ['GUILD_ONBOARDING', 'CREATE'];
+  ONBOARDING_UPDATE: ['GUILD_ONBOARDING', 'UPDATE'];
+  HOME_SETTINGS_CREATE: ['GUILD_HOME_SETTINGS', 'CREATE'];
+  HOME_SETTINGS_UPDATE: ['GUILD_HOME_SETTINGS', 'UPDATE'];
+  VOICE_CHANNEL_STATUS_CREATE: ['CHANNEL', 'CREATE'];
+  VOICE_CHANNEL_STATUS_DELETE: ['CHANNEL', 'DELETE'];
 }
 
 export interface GuildAuditLogsIds {
@@ -6657,6 +7381,7 @@ export interface GuildAuditLogsIds {
   13: 'CHANNEL_OVERWRITE_CREATE';
   14: 'CHANNEL_OVERWRITE_UPDATE';
   15: 'CHANNEL_OVERWRITE_DELETE';
+  16: 'CHANNEL_POSITION_UPDATE';
   20: 'MEMBER_KICK';
   21: 'MEMBER_PRUNE';
   22: 'MEMBER_BAN_ADD';
@@ -6669,6 +7394,7 @@ export interface GuildAuditLogsIds {
   30: 'ROLE_CREATE';
   31: 'ROLE_UPDATE';
   32: 'ROLE_DELETE';
+  33: 'ROLE_POSITION_UPDATE';
   40: 'INVITE_CREATE';
   41: 'INVITE_UPDATE';
   42: 'INVITE_DELETE';
@@ -6698,12 +7424,27 @@ export interface GuildAuditLogsIds {
   111: 'THREAD_UPDATE';
   112: 'THREAD_DELETE';
   121: 'APPLICATION_COMMAND_PERMISSION_UPDATE';
+  130: 'SOUNDBOARD_SOUND_CREATE';
+  131: 'SOUNDBOARD_SOUND_UPDATE';
+  132: 'SOUNDBOARD_SOUND_DELETE';
   140: 'AUTO_MODERATION_RULE_CREATE';
   141: 'AUTO_MODERATION_RULE_UPDATE';
   142: 'AUTO_MODERATION_RULE_DELETE';
   143: 'AUTO_MODERATION_BLOCK_MESSAGE';
   144: 'AUTO_MODERATION_FLAG_TO_CHANNEL';
   145: 'AUTO_MODERATION_USER_COMMUNICATION_DISABLED';
+  146: 'AUTO_MODERATION_QUARANTINE_USER';
+  150: 'CREATOR_MONETIZATION_REQUEST_CREATED';
+  151: 'CREATOR_MONETIZATION_TERMS_ACCEPTED';
+  163: 'ONBOARDING_PROMPT_CREATE';
+  164: 'ONBOARDING_PROMPT_UPDATE';
+  165: 'ONBOARDING_PROMPT_DELETE';
+  166: 'ONBOARDING_CREATE';
+  167: 'ONBOARDING_UPDATE';
+  190: 'HOME_SETTINGS_CREATE';
+  191: 'HOME_SETTINGS_UPDATE';
+  192: 'VOICE_CHANNEL_STATUS_CREATE';
+  193: 'VOICE_CHANNEL_STATUS_DELETE';
 }
 
 export type GuildAuditLogsActions = { [Key in keyof GuildAuditLogsIds as GuildAuditLogsIds[Key]]: Key } & { ALL: null };
@@ -6885,34 +7626,49 @@ export interface GuildStickerEditData {
 }
 
 export type GuildFeatures =
+  | 'ANIMATED_BANNER'
   | 'ANIMATED_ICON'
+  | 'APPLICATION_COMMAND_PERMISSIONS_V2'
   | 'AUTO_MODERATION'
   | 'BANNER'
   | 'COMMERCE'
   | 'COMMUNITY'
   | 'CREATOR_MONETIZABLE_PROVISIONAL'
   | 'CREATOR_STORE_PAGE'
+  | 'DEVELOPER_SUPPORT_SERVER'
   | 'DISCOVERABLE'
+  | 'ENHANCED_ROLE_COLORS'
   | 'FEATURABLE'
+  | 'GUESTS_ENABLED'
+  | 'GUILD_TAGS'
+  | 'HAS_DIRECTORY_ENTRY'
+  | 'HUB'
   | 'INVITES_DISABLED'
   | 'INVITE_SPLASH'
+  | 'LINKED_TO_HUB'
   | 'MEMBER_VERIFICATION_GATE_ENABLED'
+  | 'MONETIZATION_ENABLED'
+  | 'MORE_SOUNDBOARD'
+  | 'MORE_STICKERS'
   | 'NEWS'
   | 'PARTNERED'
+  | 'PIN_PERMISSION_MIGRATION_COMPLETE'
   | 'PREVIEW_ENABLED'
+  | 'PRIVATE_THREADS'
+  | 'PRUNE_REQUIRES_ADMIN'
+  | 'RAID_ALERTS_DISABLED'
+  | 'RELAY_ENABLED'
+  | 'ROLE_ICONS'
+  | 'ROLE_SUBSCRIPTIONS_AVAILABLE_FOR_PURCHASE'
+  | 'ROLE_SUBSCRIPTIONS_ENABLED'
+  | 'SEVEN_DAY_THREAD_ARCHIVE'
+  | 'SOUNDBOARD'
+  | 'THREE_DAY_THREAD_ARCHIVE'
+  | 'TICKETED_EVENTS_ENABLED'
   | 'VANITY_URL'
   | 'VERIFIED'
   | 'VIP_REGIONS'
-  | 'WELCOME_SCREEN_ENABLED'
-  | 'TICKETED_EVENTS_ENABLED'
-  | 'MORE_STICKERS'
-  | 'THREE_DAY_THREAD_ARCHIVE'
-  | 'SEVEN_DAY_THREAD_ARCHIVE'
-  | 'PRIVATE_THREADS'
-  | 'ROLE_ICONS'
-  | 'RAID_ALERTS_DISABLED'
-  | 'ROLE_SUBSCRIPTIONS_AVAILABLE_FOR_PURCHASE'
-  | 'ROLE_SUBSCRIPTIONS_ENABLED';
+  | 'WELCOME_SCREEN_ENABLED';
 
 export interface GuildMemberEditData {
   nick?: string | null;
@@ -6931,7 +7687,14 @@ export type GuildMemberFlagsString =
   | 'DID_REJOIN'
   | 'COMPLETED_ONBOARDING'
   | 'BYPASSES_VERIFICATION'
-  | 'STARTED_ONBOARDING';
+  | 'STARTED_ONBOARDING'
+  | 'IS_GUEST'
+  | 'STARTED_HOME_ACTIONS'
+  | 'COMPLETED_HOME_ACTIONS'
+  | 'AUTOMOD_QUARANTINED_USERNAME_OR_GUILD_NICKNAME'
+  | 'AUTOMOD_QUARANTINED_BIO'
+  | 'DM_SETTINGS_UPSELL_ACKNOWLEDGED'
+  | 'AUTOMOD_QUARANTINED_GUILD_TAG';
 
 export type GuildMemberFlagsResolvable = BitFieldResolvable<GuildMemberFlagsString, number>;
 
@@ -6953,9 +7716,14 @@ export interface GuildWidgetSettingsData {
 }
 
 export interface GuildSearchMembersOptions {
-  query: string;
+  query?: string;
   limit?: number;
   cache?: boolean;
+  andQuery?: Record<string, unknown>;
+  orQuery?: Record<string, unknown>;
+  sort?: number;
+  after?: Record<string, unknown>;
+  before?: Record<string, unknown>;
 }
 
 // TODO: use conditional types for better TS support
@@ -7040,8 +7808,8 @@ export type GuildScheduledEventResolvable = Snowflake | GuildScheduledEvent;
 export type GuildScheduledEventSetStatusArg<T extends GuildScheduledEventStatus> = T extends 'SCHEDULED'
   ? 'ACTIVE' | 'CANCELED'
   : T extends 'ACTIVE'
-  ? 'COMPLETED'
-  : never;
+    ? 'COMPLETED'
+    : never;
 
 export type GuildScheduledEventStatus = keyof typeof GuildScheduledEventStatuses;
 
@@ -7099,8 +7867,10 @@ export interface ImageURLOptions extends Omit<StaticImageURLOptions, 'format'> {
 
 export type IntegrationType = 'twitch' | 'youtube' | 'discord' | 'guild_subscription';
 
-export interface InteractionCollectorOptions<T extends Interaction, Cached extends CacheType = CacheType>
-  extends CollectorOptions<[T]> {
+export interface InteractionCollectorOptions<
+  T extends Interaction,
+  Cached extends CacheType = CacheType,
+> extends CollectorOptions<[T]> {
   channel?: TextBasedChannelResolvable;
   componentType?: MessageComponentType | MessageComponentTypes;
   guild?: GuildResolvable;
@@ -7150,16 +7920,22 @@ export type IntentsString =
   | 'DIRECT_MESSAGE_TYPING'
   | 'MESSAGE_CONTENT'
   | 'GUILD_SCHEDULED_EVENTS'
+  | 'GUILD_EMBEDDED_ACTIVITIES'
+  | 'PRIVATE_CHANNELS'
+  | 'CALLS'
   | 'AUTO_MODERATION_CONFIGURATION'
-  | 'AUTO_MODERATION_EXECUTION';
+  | 'AUTO_MODERATION_EXECUTION'
+  | 'USER_RELATIONSHIPS'
+  | 'USER_PRESENCE'
+  | 'GUILD_MESSAGE_POLLS'
+  | 'DIRECT_MESSAGE_POLLS'
+  | 'DIRECT_EMBEDDED_ACTIVITIES'
+  | 'LOBBIES'
+  | 'LOBBY_DELETE'
+  | 'UNKNOWN_29';
 
 export type GuildInvitableChannelResolvable =
-  | TextChannel
-  | VoiceChannel
-  | NewsChannel
-  | StoreChannel
-  | StageChannel
-  | Snowflake;
+  TextChannel | VoiceChannel | NewsChannel | StoreChannel | StageChannel | Snowflake;
 
 export interface CreateInviteOptions {
   temporary?: boolean;
@@ -7170,6 +7946,10 @@ export interface CreateInviteOptions {
   targetApplication?: ApplicationResolvable;
   targetUser?: UserResolvable;
   targetType?: InviteTargetTypes;
+  flags?: BitFieldResolvable<InviteFlagsString, number>;
+  targetUserIds?: Snowflake[];
+  roleIds?: Snowflake[];
+  targetUsersFile?: BufferResolvable | Stream;
 }
 
 export type IntegrationExpireBehaviors = 'REMOVE_ROLE' | 'KICK';
@@ -7207,30 +7987,25 @@ export type MemberMention = UserMention | `<@!${Snowflake}>`;
 
 export type MembershipState = keyof typeof MembershipStates;
 
-export type MessageActionRowComponent = MessageButton | MessageSelectMenu;
+export type MessageActionRowComponent = MessageButton | MessageSelectMenu | OverflowMenuComponent;
 
 export type MessageActionRowComponentOptions =
   | (Required<BaseMessageComponentOptions> & MessageButtonOptions)
   | (Required<BaseMessageComponentOptions> & MessageSelectMenuOptions);
 
 export type MessageActionRowComponentResolvable =
-  | MessageActionRowComponent
-  | MessageActionRowComponentOptions
-  | APIMessageActionRowComponent;
+  MessageActionRowComponent | MessageActionRowComponentOptions | APIComponentInMessageActionRow;
 
 export type ModalActionRowComponent = TextInputComponent;
 
 export type ModalActionRowComponentOptions = TextInputComponentOptions;
 
 export type ModalActionRowComponentResolvable =
-  | ModalActionRowComponent
-  | ModalActionRowComponentOptions
-  | APIModalActionRowComponent;
+  ModalActionRowComponent | ModalActionRowComponentOptions | APIComponentInModalActionRow;
 
 export interface MessageActionRowOptions<
-  T extends
-    | MessageActionRowComponentResolvable
-    | ModalActionRowComponentResolvable = MessageActionRowComponentResolvable,
+  T extends MessageActionRowComponentResolvable | ModalActionRowComponentResolvable =
+    MessageActionRowComponentResolvable,
 > extends BaseMessageComponentOptions {
   components: T[];
 }
@@ -7252,16 +8027,36 @@ export interface LinkButtonOptions extends BaseButtonOptions {
   url: string;
 }
 
+export interface PremiumButtonOptions extends BaseButtonOptions {
+  style: 'PREMIUM' | MessageButtonStyles.PREMIUM;
+  skuId: Snowflake;
+}
+
 export interface InteractionButtonOptions extends BaseButtonOptions {
-  style: ExcludeEnum<typeof MessageButtonStyles, 'LINK'>;
+  style: ExcludeEnum<typeof MessageButtonStyles, 'LINK' | 'PREMIUM'>;
   customId: string;
 }
 
-export type MessageButtonOptions = InteractionButtonOptions | LinkButtonOptions;
+export type MessageButtonOptions = InteractionButtonOptions | LinkButtonOptions | PremiumButtonOptions;
 
 export type MessageButtonStyle = keyof typeof MessageButtonStyles;
 
 export type MessageButtonStyleResolvable = MessageButtonStyle | MessageButtonStyles;
+
+export type ThumbnailSize = keyof typeof ThumbnailSizes;
+
+export type MenuActionItemStyle = keyof typeof MenuActionItemStyles;
+
+export type BaseThemeType = keyof typeof BaseThemeTypes;
+
+export type InviteTargetUsersJobStatus = keyof typeof InviteTargetUsersJobStatuses;
+
+export interface SharedClientTheme {
+  colors: string[];
+  gradientAngle: number;
+  baseMix: number;
+  baseTheme?: BaseThemeType | BaseThemeTypes | null;
+}
 
 export interface MessageCollectorOptions extends CollectorOptions<[Message]> {
   max?: number;
@@ -7279,10 +8074,7 @@ export type MessageChannelComponentCollectorOptions<T extends MessageComponentIn
   Omit<InteractionCollectorOptions<T>, 'channel' | 'guild' | 'interactionType'>;
 
 export type MessageComponentOptions =
-  | BaseMessageComponentOptions
-  | MessageActionRowOptions
-  | MessageButtonOptions
-  | MessageSelectMenuOptions;
+  BaseMessageComponentOptions | MessageActionRowOptions | MessageButtonOptions | MessageSelectMenuOptions;
 
 export type MessageComponentType = keyof typeof MessageComponentTypes;
 
@@ -7297,6 +8089,7 @@ export type GuildForumThreadMessageCreateOptions = Omit<MessageOptions, 'poll'> 
 
 export type TopLevelComponent =
   | MessageActionRow
+  | CollapsibleComponent
   | ContainerComponent
   | FileComponent
   | MediaGalleryComponent
@@ -7312,6 +8105,13 @@ export interface MessageEditOptions {
   flags?: BitFieldResolvable<MessageFlagsString, number>;
   allowedMentions?: MessageMentionOptions;
   components?: (MessageActionRow | (Required<BaseMessageComponentOptions> & MessageActionRowOptions))[];
+}
+
+export interface MessageEmbedAudio {
+  url?: string;
+  proxyURL?: string;
+  contentType?: string;
+  description?: string;
 }
 
 export interface MessageEmbedAuthor {
@@ -7413,25 +8213,24 @@ export interface MessageMentionOptions {
 
 export type MessageMentionTypes = 'roles' | 'users' | 'everyone';
 
-export interface MessageSnapshot
-  extends Partialize<
-    Message,
-    null,
-    Exclude<
-      keyof Message,
-      | 'attachments'
-      | 'client'
-      | 'components'
-      | 'content'
-      | 'createdTimestamp'
-      | 'editedTimestamp'
-      | 'embeds'
-      | 'flags'
-      | 'mentions'
-      | 'stickers'
-      | 'type'
-    >
-  > {}
+export interface MessageSnapshot extends Partialize<
+  Message,
+  null,
+  Exclude<
+    keyof Message,
+    | 'attachments'
+    | 'client'
+    | 'components'
+    | 'content'
+    | 'createdTimestamp'
+    | 'editedTimestamp'
+    | 'embeds'
+    | 'flags'
+    | 'mentions'
+    | 'stickers'
+    | 'type'
+  >
+> {}
 
 export interface MessageOptions {
   activity?: MessageActivity;
@@ -7439,15 +8238,21 @@ export interface MessageOptions {
   nonce?: string | number;
   content?: string | null;
   embeds?: (MessageEmbed | MessageEmbedOptions | APIEmbed)[];
-  components?: (MessageActionRow | (Required<BaseMessageComponentOptions> & MessageActionRowOptions))[];
+  components?: (
+    TopLevelComponent | (Required<BaseMessageComponentOptions> & MessageActionRowOptions) | Record<string, unknown>
+  )[];
   allowedMentions?: MessageMentionOptions;
   files?: (FileOptions | BufferResolvable | Stream | MessageAttachment)[];
   reply?: ReplyOptions;
   forward?: ForwardOptions;
   stickers?: StickerResolvable[];
   attachments?: MessageAttachment[];
-  flags?: BitFieldResolvable<'SUPPRESS_EMBEDS' | 'SUPPRESS_NOTIFICATIONS' | 'IS_VOICE_MESSAGE', number>;
+  flags?: BitFieldResolvable<
+    'SUPPRESS_EMBEDS' | 'SUPPRESS_NOTIFICATIONS' | 'IS_VOICE_MESSAGE' | 'IS_COMPONENTS_V2',
+    number
+  >;
   poll?: Poll;
+  sharedClientTheme?: SharedClientTheme;
 }
 
 export type MessageReactionResolvable = MessageReaction | Snowflake | string;
@@ -7468,6 +8273,7 @@ export interface BaseMessageSelectMenuOptions {
   maxValues?: number;
   minValues?: number;
   placeholder?: string;
+  values?: string[];
 }
 
 export interface StringMessageSelectMenuOptions extends BaseMessageSelectMenuOptions {
@@ -7481,13 +8287,11 @@ export interface ChannelMessageSelectMenuOptions extends BaseMessageSelectMenuOp
 }
 
 export interface OtherMessageSelectMenuOptions extends BaseMessageSelectMenuOptions {
-  type?: ExcludeEnum<typeof SelectMenuComponentTypes, 'CHANNEL_SELECT' | 'STRING_SELECT'>;
+  type?: ExcludeEnum<typeof SelectMenuComponentTypes, 'CHANNEL_SELECT' | 'STRING_SELECT' | 'STRING_MENU'>;
 }
 
 export type MessageSelectMenuOptions =
-  | StringMessageSelectMenuOptions
-  | ChannelMessageSelectMenuOptions
-  | OtherMessageSelectMenuOptions;
+  StringMessageSelectMenuOptions | ChannelMessageSelectMenuOptions | OtherMessageSelectMenuOptions;
 
 export interface MessageSelectOption {
   default: boolean;
@@ -7522,8 +8326,7 @@ export type MFALevel = keyof typeof MFALevels;
 
 export interface ModalOptions {
   components:
-    | MessageActionRow<ModalActionRowComponent>[]
-    | MessageActionRowOptions<ModalActionRowComponentResolvable>[];
+    MessageActionRow<ModalActionRowComponent>[] | MessageActionRowOptions<ModalActionRowComponentResolvable>[];
   customId: string;
   title: string;
 }
@@ -7610,6 +8413,7 @@ export type PermissionString =
   | 'MANAGE_ROLES'
   | 'MANAGE_WEBHOOKS'
   | 'MANAGE_EMOJIS_AND_STICKERS'
+  | 'MANAGE_GUILD_EXPRESSIONS'
   | 'USE_APPLICATION_COMMANDS'
   | 'REQUEST_TO_SPEAK'
   | 'MANAGE_THREADS'
@@ -7631,11 +8435,13 @@ export type PermissionString =
   | 'USE_CLYDE_AI'
   | 'SET_VOICE_CHANNEL_STATUS'
   | 'SEND_POLLS'
-  | 'USE_EXTERNAL_APPS';
+  | 'USE_EXTERNAL_APPS'
+  | 'PIN_MESSAGES'
+  | 'BYPASS_SLOWMODE';
 
-export type RecursiveArray<T> = ReadonlyArray<T | RecursiveArray<T>>;
+export type RecursiveArray<T> = readonly (T | RecursiveArray<T>)[];
 
-export type RecursiveReadonlyArray<T> = ReadonlyArray<T | RecursiveReadonlyArray<T>>;
+export type RecursiveReadonlyArray<T> = readonly (T | RecursiveReadonlyArray<T>)[];
 
 export interface PartialRecipient {
   username: string;
@@ -7700,13 +8506,19 @@ export interface PartialDMChannel extends Partialize<DMChannel, null, null, 'las
 
 export interface PartialGuildMember extends Partialize<GuildMember, 'joinedAt' | 'joinedTimestamp'> {}
 
-export interface PartialMessage
-  extends Partialize<Message, 'type' | 'system' | 'pinned' | 'tts', 'content' | 'cleanContent' | 'author'> {}
+export interface PartialMessage extends Partialize<
+  Message,
+  'type' | 'system' | 'pinned' | 'tts',
+  'content' | 'cleanContent' | 'author'
+> {}
 
 export interface PartialMessageReaction extends Partialize<MessageReaction, 'count'> {}
 
-export interface PartialGuildScheduledEvent
-  extends Partialize<GuildScheduledEvent, 'userCount', 'status' | 'privacyLevel' | 'name' | 'entityType'> {}
+export interface PartialGuildScheduledEvent extends Partialize<
+  GuildScheduledEvent,
+  'userCount',
+  'status' | 'privacyLevel' | 'name' | 'entityType'
+> {}
 
 export interface PartialOverwriteData {
   id: Snowflake | number;
@@ -7879,7 +8691,7 @@ export type SystemChannelFlagsResolvable = BitFieldResolvable<SystemChannelFlags
 
 export type ChannelFlagsResolvable = BitFieldResolvable<ChannelFlagsString, number>;
 
-export type SelectMenuComponentType = keyof typeof SelectMenuComponentTypes;
+export type SelectMenuComponentType = Exclude<keyof typeof SelectMenuComponentTypes, 'STRING_MENU'>;
 
 export type SystemMessageType = Exclude<
   MessageType,
@@ -8023,7 +8835,7 @@ export interface ThreadEditData {
   flags?: ChannelFlagsResolvable;
 }
 
-export type ThreadMemberFlagsString = '';
+export type ThreadMemberFlagsString = 'HAS_INTERACTED' | 'ALL_MESSAGES' | 'ONLY_MENTIONS' | 'NO_MESSAGES';
 
 export type ThreadMemberResolvable = ThreadMember | UserResolvable;
 
@@ -8032,17 +8844,38 @@ export type UserFlagsString =
   | 'PARTNERED_SERVER_OWNER'
   | 'HYPESQUAD_EVENTS'
   | 'BUGHUNTER_LEVEL_1'
+  | 'MFA_SMS'
+  | 'PREMIUM_PROMO_DISMISSED'
   | 'HOUSE_BRAVERY'
   | 'HOUSE_BRILLIANCE'
   | 'HOUSE_BALANCE'
   | 'EARLY_SUPPORTER'
   | 'TEAM_USER'
+  | 'INTERNAL_APPLICATION'
+  | 'SYSTEM'
+  | 'HAS_UNREAD_URGENT_MESSAGES'
   | 'BUGHUNTER_LEVEL_2'
+  | 'UNDERAGE_DELETED'
   | 'VERIFIED_BOT'
   | 'EARLY_VERIFIED_BOT_DEVELOPER'
   | 'DISCORD_CERTIFIED_MODERATOR'
   | 'BOT_HTTP_INTERACTIONS'
-  | 'ACTIVE_DEVELOPER';
+  | 'SPAMMER'
+  | 'DISABLE_PREMIUM'
+  | 'ACTIVE_DEVELOPER'
+  | 'HIGH_GLOBAL_RATE_LIMIT'
+  | 'DELETED'
+  | 'DISABLED_SUSPICIOUS_ACTIVITY'
+  | 'SELF_DELETED'
+  | 'PREMIUM_DISCRIMINATOR'
+  | 'USED_DESKTOP_CLIENT'
+  | 'USED_WEB_CLIENT'
+  | 'USED_MOBILE_CLIENT'
+  | 'DISABLED'
+  | 'VERIFIED_EMAIL'
+  | 'QUARANTINED'
+  | 'COLLABORATOR'
+  | 'RESTRICTED_COLLABORATOR';
 
 export type UserMention = `<@${Snowflake}>`;
 
@@ -8207,14 +9040,14 @@ export type WSEventType =
 export type Serialized<T> = T extends symbol | bigint | (() => any)
   ? never
   : T extends number | string | boolean | undefined
-  ? T
-  : T extends { toJSON(): infer R }
-  ? R
-  : T extends ReadonlyArray<infer V>
-  ? Serialized<V>[]
-  : T extends ReadonlyMap<unknown, unknown> | ReadonlySet<unknown>
-  ? {}
-  : { [K in keyof T]: Serialized<T[K]> };
+    ? T
+    : T extends { toJSON(): infer R }
+      ? R
+      : T extends readonly (infer V)[]
+        ? Serialized<V>[]
+        : T extends ReadonlyMap<unknown, unknown> | ReadonlySet<unknown>
+          ? {}
+          : { [K in keyof T]: Serialized<T[K]> };
 
 //#endregion
 

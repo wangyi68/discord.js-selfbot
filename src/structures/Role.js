@@ -77,7 +77,7 @@ class Role extends Base {
      * @property {?number} tertiaryColor The tertiary color of the role.
      * When sending `tertiaryColor` the API enforces the role color to be a holographic style
      * with values of `primaryColor = 11127295`, `secondaryColor = 16759788`, and `tertiaryColor = 16761760`.
-     * These values are available as a constant: `Constants.HolographicStyle`
+     * These values are available as a constant: `Constants.HolographicStyles`
      */
 
     if ('colors' in data) {
@@ -234,7 +234,7 @@ class Role extends Base {
    * @readonly
    */
   get hexColor() {
-    return `#${this.colors.primaryColor.toString(16).padStart(6, '0')}`;
+    return `#${(this.colors?.primaryColor ?? this.color ?? 0).toString(16).padStart(6, '0')}`;
   }
 
   /**
@@ -372,15 +372,15 @@ class Role extends Base {
    * @example
    * // Set holographic colors using constants
    * role.setColors({
-   *   primaryColor: Constants.HolographicStyle.Primary,
-   *   secondaryColor: Constants.HolographicStyle.Secondary,
-   *   tertiaryColor: Constants.HolographicStyle.Tertiary,
+   *   primaryColor: Constants.HolographicStyles.PRIMARY,
+   *   secondaryColor: Constants.HolographicStyles.SECONDARY,
+   *   tertiaryColor: Constants.HolographicStyles.TERTIARY,
    * })
    *   .then(updated => console.log(`Set holographic colors for role ${updated.name}`))
    *   .catch(console.error);
    */
   setColors(colors, reason) {
-    return this.edit({ colors, reason });
+    return this.edit({ colors }, reason);
   }
 
   /**
@@ -528,11 +528,11 @@ class Role extends Base {
       role &&
       this.id === role.id &&
       this.name === role.name &&
-      this.colors.primaryColor === role.colors.primaryColor &&
-      this.colors.secondaryColor === role.colors.secondaryColor &&
-      this.colors.tertiaryColor === role.colors.tertiaryColor &&
+      (this.colors?.primaryColor ?? this.color) === (role.colors?.primaryColor ?? role.color) &&
+      this.colors?.secondaryColor === role.colors?.secondaryColor &&
+      this.colors?.tertiaryColor === role.colors?.tertiaryColor &&
       this.hoist === role.hoist &&
-      this.position === role.position &&
+      this.rawPosition === role.rawPosition &&
       this.permissions.bitfield === role.permissions.bitfield &&
       this.managed === role.managed &&
       this.icon === role.icon &&

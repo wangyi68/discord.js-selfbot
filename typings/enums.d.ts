@@ -38,9 +38,10 @@ export const enum ApplicationCommandPermissionTypes {
 
 export const enum AutoModerationRuleTriggerTypes {
   KEYWORD = 1,
-  SPAM = 2,
-  KEYWORD_PRESET = 3,
-  MENTION_SPAM = 4,
+  SPAM = 3,
+  KEYWORD_PRESET = 4,
+  MENTION_SPAM = 5,
+  MEMBER_PROFILE = 6,
 }
 
 export const enum AutoModerationRuleKeywordPresetTypes {
@@ -53,10 +54,12 @@ export const enum AutoModerationActionTypes {
   BLOCK_MESSAGE = 1,
   SEND_ALERT_MESSAGE = 2,
   TIMEOUT = 3,
+  BLOCK_MEMBER_INTERACTION = 4,
 }
 
 export const enum AutoModerationRuleEventTypes {
   MESSAGE_SEND = 1,
+  MEMBER_UPDATE = 2,
 }
 
 export const enum ChannelTypes {
@@ -78,8 +81,8 @@ export const enum ChannelTypes {
 }
 
 export const enum SortOrderTypes {
-  LATEST_ACTIVITY = 1,
-  CREATION_DATE = 2,
+  LATEST_ACTIVITY = 0,
+  CREATION_DATE = 1,
 }
 
 export const enum ForumLayoutTypes {
@@ -215,6 +218,36 @@ export const enum MessageButtonStyles {
   SUCCESS = 3,
   DANGER = 4,
   LINK = 5,
+  PREMIUM = 6,
+}
+
+export const enum ThumbnailSizes {
+  LARGE_RESPONSIVE = 0,
+  LARGE = 1,
+  MEDIUM_RESPONSIVE = 2,
+  MEDIUM = 3,
+  SMALL = 4,
+}
+
+export const enum MenuActionItemStyles {
+  DEFAULT = 1,
+  DANGER = 2,
+  LINK = 3,
+}
+
+export const enum BaseThemeTypes {
+  UNSET = 0,
+  DARK = 1,
+  LIGHT = 2,
+  DARKER = 3,
+  MIDNIGHT = 4,
+}
+
+export const enum InviteTargetUsersJobStatuses {
+  UNSPECIFIED = 0,
+  PROCESSING = 1,
+  COMPLETED = 2,
+  FAILED = 3,
 }
 
 export const enum MessageComponentTypes {
@@ -232,7 +265,17 @@ export const enum MessageComponentTypes {
   MEDIA_GALLERY = 12,
   FILE = 13,
   SEPARATOR = 14,
+  CONTENT_INVENTORY_ENTRY = 16,
   CONTAINER = 17,
+  LABEL = 18,
+  FILE_UPLOAD = 19,
+  RADIO_GROUP = 21,
+  CHECKBOX_GROUP = 22,
+  CHECKBOX = 23,
+  COLLAPSIBLE = 24,
+  OVERFLOW_MENU = 25,
+  MENU_ACTION_ITEM = 26,
+  COLOR_PICKER = 28,
 }
 
 export const enum MessageComponentInteractables {
@@ -248,6 +291,7 @@ export const enum MessageComponentInteractables {
 
 export const enum SelectMenuComponentTypes {
   STRING_SELECT = 3,
+  STRING_MENU = 3,
   USER_SELECT = 5,
   ROLE_SELECT = 6,
   MENTIONABLE_SELECT = 7,
@@ -333,8 +377,6 @@ export enum NameplatePalette {
   White = 'white',
 }
 
-
-
 export const enum OverwriteTypes {
   role = 0,
   member = 1,
@@ -395,13 +437,17 @@ export const enum WebhookTypes {
 
 export enum ApplicationRoleConnectionMetadataTypes {
   INTEGER_LESS_THAN_OR_EQUAL = 1,
-  INTEGER_GREATER_THAN_OR_EQUAL,
-  INTEGER_EQUAL,
-  INTEGER_NOT_EQUAL,
-  DATATIME_LESS_THAN_OR_EQUAL,
-  DATATIME_GREATER_THAN_OR_EQUAL,
-  BOOLEAN_EQUAL,
-  BOOLEAN_NOT_EQUAL,
+  INTEGER_GREATER_THAN_OR_EQUAL = 2,
+  INTEGER_EQUAL = 3,
+  INTEGER_NOT_EQUAL = 4,
+  DATETIME_LESS_THAN_OR_EQUAL = 5,
+  DATETIME_GREATER_THAN_OR_EQUAL = 6,
+  /** @deprecated Use `DATETIME_LESS_THAN_OR_EQUAL` instead */
+  DATATIME_LESS_THAN_OR_EQUAL = 5,
+  /** @deprecated Use `DATETIME_GREATER_THAN_OR_EQUAL` instead */
+  DATATIME_GREATER_THAN_OR_EQUAL = 6,
+  BOOLEAN_EQUAL = 7,
+  BOOLEAN_NOT_EQUAL = 8,
 }
 
 export const enum RelationshipTypes {
@@ -436,4 +482,22 @@ export const enum ApplicationType {
    * A limited application used for creator monetization (e.g. role subscription) SKUs
    */
   CREATOR_MONETIZATION = 4,
+}
+
+export const enum QuestTaskTypes {
+  WATCH_VIDEO = 'WATCH_VIDEO',
+  WATCH_VIDEO_ON_MOBILE = 'WATCH_VIDEO_ON_MOBILE',
+  PLAY_ON_DESKTOP = 'PLAY_ON_DESKTOP',
+  PLAY_ON_DESKTOP_V2 = 'PLAY_ON_DESKTOP_V2',
+  PLAY_ON_XBOX = 'PLAY_ON_XBOX',
+  PLAY_ON_PLAYSTATION = 'PLAY_ON_PLAYSTATION',
+  STREAM_ON_DESKTOP = 'STREAM_ON_DESKTOP',
+  PLAY_ACTIVITY = 'PLAY_ACTIVITY',
+  ACHIEVEMENT_IN_ACTIVITY = 'ACHIEVEMENT_IN_ACTIVITY',
+  ACHIEVEMENT_IN_GAME = 'ACHIEVEMENT_IN_GAME',
+}
+
+export const enum QuestContentTypes {
+  QUEST_HOME_DESKTOP = 11,
+  QUEST_HOME_MOBILE = 12,
 }

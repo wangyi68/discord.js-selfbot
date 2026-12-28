@@ -13,7 +13,8 @@ class MessageActionRow extends BaseMessageComponent {
    * * MessageButton
    * * MessageSelectMenu
    * * TextInputComponent
-   * @typedef {MessageButton|MessageSelectMenu|TextInputComponent} MessageActionRowComponent
+   * * OverflowMenuComponent
+   * @typedef {MessageButton|MessageSelectMenu|TextInputComponent|OverflowMenuComponent} MessageActionRowComponent
    */
 
   /**
@@ -48,7 +49,7 @@ class MessageActionRow extends BaseMessageComponent {
      * The components in this action row
      * @type {MessageActionRowComponent[]}
      */
-    this.components = data.components?.map(c => BaseMessageComponent.create(c, client)) ?? [];
+    this.components = data.components?.map(c => BaseMessageComponent.create(c, client)).filter(Boolean) ?? [];
 
     super.setup(data);
   }
@@ -59,7 +60,12 @@ class MessageActionRow extends BaseMessageComponent {
    * @returns {MessageActionRow}
    */
   addComponents(...components) {
-    this.components.push(...components.flat(Infinity).map(c => BaseMessageComponent.create(c)));
+    this.components.push(
+      ...components
+        .flat(Infinity)
+        .map(c => BaseMessageComponent.create(c))
+        .filter(Boolean),
+    );
     return this;
   }
 
@@ -81,7 +87,14 @@ class MessageActionRow extends BaseMessageComponent {
    * @returns {MessageActionRow}
    */
   spliceComponents(index, deleteCount, ...components) {
-    this.components.splice(index, deleteCount, ...components.flat(Infinity).map(c => BaseMessageComponent.create(c)));
+    this.components.splice(
+      index,
+      deleteCount,
+      ...components
+        .flat(Infinity)
+        .map(c => BaseMessageComponent.create(c))
+        .filter(Boolean),
+    );
     return this;
   }
 
@@ -91,7 +104,7 @@ class MessageActionRow extends BaseMessageComponent {
    */
   toJSON() {
     return {
-      components: this.components.map(c => c.toJSON()),
+      components: this.components.filter(Boolean).map(c => c.toJSON()),
       type: MessageComponentTypes[this.type],
     };
   }

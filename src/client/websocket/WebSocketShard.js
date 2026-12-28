@@ -283,6 +283,10 @@ class WebSocketShard extends EventEmitter {
       // Adding a handshake timeout to just make sure no zombie connection appears.
       const ws = (this.connection = WebSocket.create(gateway, wsQuery, {
         handshakeTimeout: 30_000,
+        headers: {
+          'User-Agent': client.options.http.headers['User-Agent'],
+          Origin: 'https://discord.com',
+        },
         agent: Util.verifyProxyAgent(client.options.ws.agent) ? client.options.ws.agent : undefined,
       }));
       ws.onopen = this.onOpen.bind(this);
@@ -766,13 +770,18 @@ class WebSocketShard extends EventEmitter {
    * @private
    */
   _send(data) {
+    const debugPacket =
+      data?.d && typeof data.d === 'object' && 'token' in data.d
+        ? JSON.stringify({ ...data, d: { ...data.d, token: '[REDACTED]' } })
+        : JSON.stringify(data);
+
     if (this.connection?.readyState !== WebSocket.OPEN) {
-      this.debug(`Tried to send packet '${JSON.stringify(data)}' but no WebSocket is available!`);
+      this.debug(`Tried to send packet '${debugPacket}' but no WebSocket is available!`);
       this.destroy({ closeCode: 4_000 });
       return;
     }
 
-    this.debug(`[WebSocketShard] send packet '${JSON.stringify(data)}'`);
+    this.debug(`[WebSocketShard] send packet '${debugPacket}'`);
     this.connection.send(WebSocket.pack(data), err => {
       if (err) this.manager.client.emit(Events.SHARD_ERROR, err, this.id);
     });

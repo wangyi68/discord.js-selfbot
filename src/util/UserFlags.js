@@ -44,7 +44,7 @@ class UserFlags extends BitField {}
  * * `BOT_HTTP_INTERACTIONS`
  * * `SPAMMER`
  * * `DISABLE_PREMIUM`
- * * `ACTIVE_DEVELOPER`
+ * * `ACTIVE_DEVELOPER` (deprecated)
  * * `HIGH_GLOBAL_RATE_LIMIT`
  * * `DELETED`
  * * `DISABLED_SUSPICIOUS_ACTIVITY`

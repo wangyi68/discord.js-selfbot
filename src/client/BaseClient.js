@@ -47,7 +47,12 @@ class BaseClient extends EventEmitter {
    * @returns {void}
    */
   destroy() {
-    if (this.rest.sweepInterval) clearInterval(this.rest.sweepInterval);
+    if (typeof this.rest?.destroy === 'function') {
+      this.rest.destroy();
+    } else {
+      if (this.rest?.sweepInterval) clearInterval(this.rest.sweepInterval);
+      this.rest?.agent?.close?.().catch(() => {});
+    }
   }
 
   /**

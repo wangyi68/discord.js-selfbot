@@ -86,7 +86,10 @@ class MessageManager extends CachedManager {
       query: { limit: 50 },
     });
     const messages = new Collection();
-    for (const message of data?.items || []) messages.set(message.id, this._add(message, cache));
+    for (const item of data?.items || []) {
+      const message = item?.message ?? item;
+      if (message?.id) messages.set(message.id, this._add(message, cache));
+    }
     return messages;
   }
 
@@ -125,30 +128,35 @@ class MessageManager extends CachedManager {
     const messageId = this.resolveId(message);
     if (!messageId) throw new TypeError('INVALID_TYPE', 'message', 'MessageResolvable');
 
-    const { data, files } = await (options instanceof MessagePayload
-      ? options
-      : MessagePayload.create(message instanceof Message ? message : this, options)
+    const { data, files } = await (
+      options instanceof MessagePayload
+        ? options
+        : MessagePayload.create(message instanceof Message ? message : this, options)
     )
       .resolveData()
       .resolveFiles();
 
     // New API
-    const attachments = await Util.getUploadURL(this.client, this.channel.id, files);
-    const requestPromises = attachments.map(async attachment => {
-      await Util.uploadFile(files[attachment.id].file, attachment.upload_url);
-      return {
-        id: attachment.id,
-        filename: files[attachment.id].name,
-        uploaded_filename: attachment.upload_filename,
-        description: files[attachment.id].description,
-        duration_secs: files[attachment.id].duration_secs,
-        waveform: files[attachment.id].waveform,
-      };
-    });
-    const attachmentsData = await Promise.all(requestPromises);
-    attachmentsData.sort((a, b) => parseInt(a.id) - parseInt(b.id));
-    data.attachments = attachmentsData;
-    // Empty Files
+    if (files?.length > 0) {
+      const attachments = await Util.getUploadURL(this.client, this.channel.id, files);
+      const requestPromises = attachments.map(async attachment => {
+        await Util.uploadFile(files[attachment.id].file, attachment.upload_url);
+        return {
+          id: attachment.id,
+          filename: files[attachment.id].name,
+          uploaded_filename: attachment.upload_filename,
+          description: files[attachment.id].description,
+          duration_secs: files[attachment.id].duration_secs,
+          waveform: files[attachment.id].waveform,
+        };
+      });
+      const attachmentsData = await Promise.all(requestPromises);
+      attachmentsData.sort((a, b) => parseInt(a.id) - parseInt(b.id));
+      const existingAttachments = Array.isArray(data.attachments)
+        ? data.attachments.filter(a => !(String(a.id) in files && !a.url && !a.uploaded_filename))
+        : [];
+      data.attachments = [...existingAttachments, ...attachmentsData];
+    }
 
     const d = await this.client.api.channels[this.channel.id].messages[messageId].patch({ data });
 
@@ -267,13 +275,15 @@ class MessageManager extends CachedManager {
   /**
    * @typedef {object} MessageSearchOptions
    * @property {Array<UserResolvable>} [authors] An array of author to filter by
+   * @property {string|Array<string>} [authorType] Author type(s) to filter by: `user`, `bot`, or `webhook` (prefix with `-` to negate)
    * @property {Array<UserResolvable>} [mentions] An array of user (mentioned) to filter by
    * @property {string} [content] A messageContent to filter by
    * @property {Snowflake} [maxId] The maximum Message ID to filter by
    * @property {Snowflake} [minId] The minimum Message ID to filter by
    * @property {Array<TextChannelResolvable>} [channels] An array of channel to filter by
    * @property {boolean} [pinned] Whether to filter by pinned messages
-   * @property {Array<string>} [has] Message has: `link`, `embed`, `file`, `video`, `image`, or `sound`
+   * @property {Array<string>} [has] Message has: `link`, `embed`, `file`, `video`, `image`, `sound`, `sticker`, `poll`, `snapshot`, or `forward` (prefix with `-` to negate)
+   * @property {string|Array<string>} [embedType] Embed type(s) to filter by: `image`, `video`, `gif`, `sound`, or `article` (prefix with `-` to negate)
    * @property {boolean} [nsfw=false] Whether to filter by NSFW channels
    * @property {number} [offset=0] The number of messages to skip (for pagination, 25 results per page)
    * @property {number} [limit=25] The number of messages to fetch
@@ -295,26 +305,44 @@ class MessageManager extends CachedManager {
    * @returns {MessageSearchResult}
    */
   async search(options = {}) {
-    // eslint-disable-next-line no-unused-vars
-    let { authors, content, mentions, has, maxId, minId, channels, pinned, nsfw, offset, limit, sortBy, sortOrder } =
-      Object.assign(
-        {
-          authors: [],
-          content: '',
-          mentions: [],
-          has: [],
-          maxId: null,
-          minId: null,
-          channels: [],
-          pinned: false,
-          nsfw: false,
-          offset: 0,
-          limit: 25,
-          sortBy: 'timestamp',
-          sortOrder: 'desc',
-        },
-        options,
-      );
+    let {
+      authors,
+      authorType,
+      content,
+      mentions,
+      has,
+      embedType,
+      maxId,
+      minId,
+      channels,
+      pinned,
+      nsfw,
+      offset,
+      limit,
+      // eslint-disable-next-line no-unused-vars
+      sortBy,
+      // eslint-disable-next-line no-unused-vars
+      sortOrder,
+    } = Object.assign(
+      {
+        authors: [],
+        authorType: [],
+        content: '',
+        mentions: [],
+        has: [],
+        embedType: [],
+        maxId: null,
+        minId: null,
+        channels: [],
+        pinned: false,
+        nsfw: false,
+        offset: 0,
+        limit: 25,
+        sortBy: 'timestamp',
+        sortOrder: 'desc',
+      },
+      options,
+    );
     // Validate
     if (authors.length > 0) authors = authors.map(u => this.client.users.resolveId(u));
     if (mentions.length > 0) mentions = mentions.map(u => this.client.users.resolveId(u));
@@ -338,10 +366,22 @@ class MessageManager extends CachedManager {
     const result = new Collection();
     let data;
     if (authors.length > 0) stringQuery.push(authors.map(id => `author_id=${id}`).join('&'));
+    const validAuthorTypes = ['user', 'bot', 'webhook'];
+    const authorTypes = (Array.isArray(authorType) ? authorType : [authorType]).filter(
+      v => typeof v === 'string' && validAuthorTypes.includes(v.replace(/^-/, '')),
+    );
+    if (authorTypes.length > 0)
+      stringQuery.push(authorTypes.map(v => `author_type=${encodeURIComponent(v)}`).join('&'));
     if (content && content.length) stringQuery.push(`content=${encodeURIComponent(content)}`);
     if (mentions.length > 0) stringQuery.push(mentions.map(id => `mentions=${id}`).join('&'));
-    has = has.filter(v => ['link', 'embed', 'file', 'video', 'image', 'sound', 'sticker'].includes(v));
-    if (has.length > 0) stringQuery.push(has.map(v => `has=${v}`).join('&'));
+    const validHas = ['link', 'embed', 'file', 'video', 'image', 'sound', 'sticker', 'poll', 'snapshot', 'forward'];
+    has = has.filter(v => typeof v === 'string' && validHas.includes(v.replace(/^-/, '')));
+    if (has.length > 0) stringQuery.push(has.map(v => `has=${encodeURIComponent(v)}`).join('&'));
+    const validEmbedTypes = ['image', 'video', 'gif', 'sound', 'article'];
+    const embedTypes = (Array.isArray(embedType) ? embedType : [embedType]).filter(
+      v => typeof v === 'string' && validEmbedTypes.includes(v.replace(/^-/, '')),
+    );
+    if (embedTypes.length > 0) stringQuery.push(embedTypes.map(v => `embed_type=${encodeURIComponent(v)}`).join('&'));
     if (maxId) stringQuery.push(`max_id=${maxId}`);
     if (minId) stringQuery.push(`min_id=${minId}`);
     if (nsfw) stringQuery.push('include_nsfw=true');
@@ -412,7 +452,7 @@ class MessageManager extends CachedManager {
    * @returns {Promise<Collection<Snowflake, User>>}
    */
   async fetchPollAnswerVoters({ messageId, answerId, after, limit }) {
-    const voters = await this.client.channels(this.channel.id).polls(messageId).answers(answerId).get({
+    const voters = await this.client.api.channels(this.channel.id).polls(messageId).answers(answerId).get({
       query: { limit, after },
     });
 

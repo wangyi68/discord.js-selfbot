@@ -5,7 +5,7 @@ const BaseMessageComponent = require('./BaseMessageComponent');
 const MessageEmbed = require('./MessageEmbed');
 const { RangeError, Error: DjsError } = require('../errors');
 const ActivityFlags = require('../util/ActivityFlags');
-const { PollLayoutTypes, MessageReferenceTypes } = require('../util/Constants');
+const { BaseThemeTypes, PollLayoutTypes, MessageReferenceTypes } = require('../util/Constants');
 const DataResolver = require('../util/DataResolver');
 const MessageFlags = require('../util/MessageFlags');
 const SnowflakeUtil = require('../util/SnowflakeUtil');
@@ -141,7 +141,10 @@ class MessagePayload {
       }
     }
 
-    const components = this.options.components?.map(c => BaseMessageComponent.create(c).toJSON());
+    const components = this.options.components
+      ?.map(c => BaseMessageComponent.create(c))
+      .filter(Boolean)
+      .map(c => c.toJSON());
 
     let username;
     let avatarURL;
@@ -177,7 +180,7 @@ class MessagePayload {
     let message_reference;
     if (typeof this.options.reply === 'object') {
       const reference = this.options.reply.messageReference;
-      const message_id = this.isMessage ? reference.id ?? reference : this.target.messages.resolveId(reference);
+      const message_id = this.isMessage ? (reference.id ?? reference) : this.target.messages.resolveId(reference);
       if (message_id) {
         message_reference = {
           message_id,
@@ -248,6 +251,20 @@ class MessagePayload {
       };
     }
 
+    let shared_client_theme;
+    if (this.options.sharedClientTheme) {
+      const theme = this.options.sharedClientTheme;
+      const rawBaseTheme = theme.baseTheme ?? theme.base_theme;
+      shared_client_theme = {
+        colors: theme.colors,
+        gradient_angle: theme.gradientAngle ?? theme.gradient_angle,
+        base_mix: theme.baseMix ?? theme.base_mix,
+        ...(rawBaseTheme !== undefined
+          ? { base_theme: typeof rawBaseTheme === 'string' ? BaseThemeTypes[rawBaseTheme] : rawBaseTheme }
+          : {}),
+      };
+    }
+
     this.data = {
       activity,
       content,
@@ -268,6 +285,7 @@ class MessagePayload {
       thread_name: threadName,
       applied_tags: appliedTags,
       poll,
+      shared_client_theme,
     };
     return this;
   }

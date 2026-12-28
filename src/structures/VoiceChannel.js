@@ -105,6 +105,13 @@ class VoiceChannel extends BaseGuildVoiceChannel {
    * @param {string} [reason] Reason for changing the camera video quality mode.
    * @returns {Promise<VoiceChannel>}
    */
+
+  /**
+   * Sets the status of this voice channel.
+   * @name VoiceChannel#setStatus
+   * @param {?string} status The new status of the voice channel (max 500 characters), or `null` to clear it
+   * @returns {Promise<VoiceChannel>}
+   */
 }
 
 module.exports = VoiceChannel;

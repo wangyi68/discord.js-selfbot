@@ -4,13 +4,12 @@ const { Buffer } = require('node:buffer');
 const crypto = require('node:crypto');
 const EventEmitter = require('node:events');
 const { StringDecoder } = require('node:string_decoder');
-const { setTimeout } = require('node:timers');
+const { clearTimeout, setTimeout } = require('node:timers');
 const { fetch } = require('undici');
 const WebSocket = require('ws');
 const { UserAgent } = require('./Constants');
 const Options = require('./Options');
-
-const defaultClientOptions = Options.createDefault();
+const Util = require('./Util');
 
 const baseURL = 'https://discord.com/ra/';
 
@@ -48,8 +47,10 @@ const Event = {
  * @abstract
  */
 class DiscordAuthWebsocket extends EventEmitter {
+  #client = null;
   #ws = null;
   #heartbeatInterval = null;
+  #heartbeatTimer = null;
   #expire = null;
   #publicKey = null;
   #privateKey = null;
@@ -75,6 +76,14 @@ class DiscordAuthWebsocket extends EventEmitter {
   /**
    * @type {Date}
    */
+  get expire() {
+    return this.#expire;
+  }
+
+  /**
+   * @type {Date}
+   * @deprecated Use {@link DiscordAuthWebsocket#expire} instead.
+   */
   get exprire() {
     return this.#expire;
   }
@@ -87,11 +96,14 @@ class DiscordAuthWebsocket extends EventEmitter {
   }
 
   #createWebSocket(url) {
+    const userAgent = this.#client?.options?.http?.headers?.['User-Agent'] ?? UserAgent;
+    const wsAgent = this.#client?.options?.ws?.agent;
     this.#ws = new WebSocket(url, {
       headers: {
         Origin: 'https://discord.com',
-        'User-Agent': UserAgent,
+        'User-Agent': userAgent,
       },
+      agent: Util.verifyProxyAgent(wsAgent) ? wsAgent : undefined,
     });
     this.#handleWebSocket();
   }
@@ -181,7 +193,13 @@ class DiscordAuthWebsocket extends EventEmitter {
   }
 
   #heartbeatAck() {
-    setTimeout(() => {
+    if (this.#heartbeatTimer) {
+      clearTimeout(this.#heartbeatTimer);
+      this.#heartbeatTimer = null;
+    }
+    if (!this.#ws) return;
+    this.#heartbeatTimer = setTimeout(() => {
+      this.#heartbeatTimer = null;
       this.#send(sendEvent.HEARTBEAT);
     }, this.#heartbeatInterval).unref();
   }
@@ -287,6 +305,7 @@ class DiscordAuthWebsocket extends EventEmitter {
    * @returns {Promise<void>}
    */
   connect(client) {
+    this.#client = client ?? null;
     this.#createWebSocket(wsURL);
     if (client) {
       return this.#awaitLogin(client);
@@ -300,8 +319,13 @@ class DiscordAuthWebsocket extends EventEmitter {
    * @returns {void}
    */
   destroy() {
-    if (!this.ws) return;
-    this.ws.close();
+    if (this.#heartbeatTimer) {
+      clearTimeout(this.#heartbeatTimer);
+      this.#heartbeatTimer = null;
+    }
+    if (!this.#ws) return;
+    this.#ws.close();
+    this.#ws = null;
     this.emit(Event.DEBUG, 'WebSocket closed.');
     /**
      * Emitted whenever a connection is closed.
@@ -325,30 +349,44 @@ class DiscordAuthWebsocket extends EventEmitter {
   }
 
   #findRealToken() {
-    return fetch(`https://discord.com/api/v9/users/@me/remote-auth/login`, {
-      method: 'POST',
-      headers: {
-        Accept: '*/*',
-        'Accept-Language': 'en-US',
-        'Content-Type': 'application/json',
-        'Sec-Fetch-Dest': 'empty',
-        'Sec-Fetch-Mode': 'cors',
-        'Sec-Fetch-Site': 'same-origin',
-        'X-Debug-Options': 'bugReporterEnabled',
-        'X-Super-Properties': `${Buffer.from(JSON.stringify(defaultClientOptions.ws.properties), 'ascii').toString(
-          'base64',
-        )}`,
-        'X-Discord-Locale': 'en-US',
-        'User-Agent': UserAgent,
-        Referer: 'https://discord.com/channels/@me',
-        Connection: 'keep-alive',
-        Origin: 'https://discord.com',
-      },
-      body: JSON.stringify({
-        ticket: this.#ticket,
-      }),
-    })
-      .then(r => r.json())
+    const requestPromise = this.#client
+      ? this.#client.api.users('@me')['remote-auth'].login.post({
+          auth: false,
+          data: {
+            ticket: this.#ticket,
+          },
+        })
+      : (() => {
+          const opts = Options.createDefault();
+          const userAgent = opts.http.headers['User-Agent'] ?? UserAgent;
+          const chromeMajor = userAgent.match(/Chrome\/(\d+)/)?.[1] ?? '148';
+          return fetch(`${opts.http.api}/v${opts.http.version}/users/@me/remote-auth/login`, {
+            method: 'POST',
+            headers: {
+              Accept: '*/*',
+              'Accept-Language': 'en-US',
+              'Content-Type': 'application/json',
+              'Sec-Ch-Ua': `"Not:A-Brand";v="24", "Chromium";v="${chromeMajor}"`,
+              'Sec-Ch-Ua-Mobile': '?0',
+              'Sec-Ch-Ua-Platform': '"Windows"',
+              'Sec-Fetch-Dest': 'empty',
+              'Sec-Fetch-Mode': 'cors',
+              'Sec-Fetch-Site': 'same-origin',
+              'X-Debug-Options': 'bugReporterEnabled',
+              'X-Super-Properties': Buffer.from(JSON.stringify(opts.ws.properties), 'utf8').toString('base64'),
+              'X-Discord-Locale': 'en-US',
+              'User-Agent': userAgent,
+              Referer: 'https://discord.com/channels/@me',
+              Connection: 'keep-alive',
+              Origin: 'https://discord.com',
+            },
+            body: JSON.stringify({
+              ticket: this.#ticket,
+            }),
+          }).then(r => r.json());
+        })();
+
+    return requestPromise
       .then(res => {
         if (res.encrypted_token) {
           this.token = this.#decryptPayload(res.encrypted_token).toString();

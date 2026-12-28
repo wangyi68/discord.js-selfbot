@@ -6,6 +6,7 @@ const IntegrationApplication = require('./IntegrationApplication');
 const InviteStageInstance = require('./InviteStageInstance');
 const { Error } = require('../errors');
 const { Endpoints } = require('../util/Constants');
+const DataResolver = require('../util/DataResolver');
 const InviteFlags = require('../util/InviteFlags');
 const Permissions = require('../util/Permissions');
 
@@ -318,6 +319,74 @@ class Invite extends Base {
   async delete(reason) {
     await this.client.api.invites[this.code].delete({ reason });
     return this;
+  }
+
+  /**
+   * Fetches the target users file (CSV) for this invite.
+   * @returns {Promise<string|Buffer>}
+   */
+  fetchTargetUsers() {
+    return this.client.api.invites(this.code)['target-users'].get();
+  }
+
+  /**
+   * Updates the target users CSV file for this invite.
+   * @param {BufferResolvable|Stream} targetUsersFile The CSV file containing target user IDs
+   * @returns {Promise<Object>}
+   */
+  async updateTargetUsers(targetUsersFile) {
+    const file = await DataResolver.resolveFile(targetUsersFile);
+    return this.client.api.invites(this.code)['target-users'].put({
+      files: [{ key: 'target_users_file', name: 'target_users_file.csv', file }],
+    });
+  }
+
+  /**
+   * Adds a single user to this invite's target users list.
+   * @param {Snowflake} userId The user ID to add
+   * @returns {Promise<void>}
+   */
+  addTargetUser(userId) {
+    return this.client.api.invites(this.code)['target-users'](userId).put();
+  }
+
+  /**
+   * Removes a single user from this invite's target users list.
+   * @param {Snowflake} userId The user ID to remove
+   * @returns {Promise<void>}
+   */
+  removeTargetUser(userId) {
+    return this.client.api.invites(this.code)['target-users'](userId).delete();
+  }
+
+  /**
+   * Bulk adds users to this invite's target users list.
+   * @param {Snowflake[]} userIds The user IDs to add
+   * @returns {Promise<Object>}
+   */
+  bulkAddTargetUsers(userIds) {
+    return this.client.api.invites(this.code)['target-users']['bulk-add'].post({
+      data: { user_ids: userIds },
+    });
+  }
+
+  /**
+   * Bulk removes users from this invite's target users list.
+   * @param {Snowflake[]} userIds The user IDs to remove
+   * @returns {Promise<Object>}
+   */
+  bulkRemoveTargetUsers(userIds) {
+    return this.client.api.invites(this.code)['target-users']['bulk-delete'].post({
+      data: { user_ids: userIds },
+    });
+  }
+
+  /**
+   * Fetches the job status for processing this invite's target users file.
+   * @returns {Promise<Object>}
+   */
+  fetchTargetUsersJobStatus() {
+    return this.client.api.invites(this.code)['target-users']['job-status'].get();
   }
 
   /**

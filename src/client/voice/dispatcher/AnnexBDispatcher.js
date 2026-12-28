@@ -23,12 +23,14 @@ const Util = require('../../../util/Util');
 const { H264Helpers, H265Helpers } = require('../player/processing/AnnexBNalSplitter');
 
 class AnnexBDispatcher extends VideoDispatcher {
-  constructor(player, highWaterMark = 12, streams, fps, nalFunctions, payloadType) {
+  constructor(player, highWaterMark = 12, streams, fps, nalFunctions, payloadType, codecName) {
     super(player, highWaterMark, streams, fps, payloadType);
     this._nalFunctions = nalFunctions;
+    this._codecName = codecName;
   }
 
   _codecCallback(frame) {
+    const dave = this.player.voiceConnection.daveSession;
     let accessUnit = frame;
     let offset = 0;
 
@@ -36,7 +38,8 @@ class AnnexBDispatcher extends VideoDispatcher {
     while (offset < accessUnit.length) {
       const naluSize = accessUnit.readUInt32BE(offset);
       offset += 4;
-      const nalu = accessUnit.subarray(offset, offset + naluSize);
+      const rawNalu = accessUnit.subarray(offset, offset + naluSize);
+      const nalu = dave && this._codecName ? dave.encryptVideo(this._codecName, rawNalu) : rawNalu;
       const isLastNal = offset + naluSize >= accessUnit.length;
       if (nalu.length <= this.mtu) {
         // Send as Single NAL Unit Packet.
@@ -67,7 +70,7 @@ class AnnexBDispatcher extends VideoDispatcher {
 
 class H264Dispatcher extends AnnexBDispatcher {
   constructor(player, highWaterMark = 12, streams, fps) {
-    super(player, highWaterMark, streams, fps, H264Helpers, Util.getPayloadType('H264'));
+    super(player, highWaterMark, streams, fps, H264Helpers, Util.getPayloadType('H264'), 'H264');
   }
 
   makeFragmentationUnitHeader(isFirstPacket, isLastPacket, naluHeader) {
@@ -92,7 +95,7 @@ class H264Dispatcher extends AnnexBDispatcher {
 
 class H265Dispatcher extends AnnexBDispatcher {
   constructor(player, highWaterMark = 12, streams, fps) {
-    super(player, highWaterMark, streams, fps, H265Helpers, Util.getPayloadType('H265'));
+    super(player, highWaterMark, streams, fps, H265Helpers, Util.getPayloadType('H265'), 'H265');
   }
 
   makeFragmentationUnitHeader(isFirstPacket, isLastPacket, naluHeader) {

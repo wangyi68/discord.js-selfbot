@@ -287,9 +287,9 @@ class BaseDispatcher extends Writable {
           +-+-+-+-+-+-+-+-+
 
           where len = actual length - 1
-        /
+        */
         data[0] = (ext.id & 0b00001111) << 4;
-        data[0] |= (ext.len - 1) & 0b00001111;
+        data[0] |= (ext.length - 1) & 0b00001111;
 
         /**  Specific to type playout-delay
           *  0 1 2 3 4 5 6 7 8 9 0 1 2 3 4 5 6 7 8 9 0 1 2 3 4
@@ -306,6 +306,9 @@ class BaseDispatcher extends Writable {
 
   _encrypt(buffer, additionalData) {
     const { secret_key, mode } = this.player.voiceConnection.authentication;
+    const dave = this.player.voiceConnection.daveSession;
+    const payload = this.getTypeDispatcher() === 'audio' && dave ? dave.encryptOpus(buffer) : buffer;
+
     // Both supported encryption methods want the nonce to be an incremental integer
     this._nonce++;
     if (this._nonce > MAX_UINT_32) this._nonce = 0;
@@ -324,13 +327,13 @@ class BaseDispatcher extends Writable {
         const cipher = crypto.createCipheriv('aes-256-gcm', secret_key, this._nonceBuffer);
         cipher.setAAD(additionalData);
 
-        encrypted = Buffer.concat([cipher.update(buffer), cipher.final(), cipher.getAuthTag()]);
+        encrypted = Buffer.concat([cipher.update(payload), cipher.final(), cipher.getAuthTag()]);
 
         return [encrypted, noncePadding];
       }
       case 'aead_xchacha20_poly1305_rtpsize': {
         encrypted = secretbox.methods.crypto_aead_xchacha20poly1305_ietf_encrypt(
-          buffer,
+          payload,
           additionalData,
           this._nonceBuffer,
           secret_key,
@@ -410,7 +413,7 @@ class BaseDispatcher extends Writable {
     }
     this.player.voiceConnection.sockets.udp.send(packet).catch(e => {
       if (this.getTypeDispatcher() === 'audio') {
-        this._setSpeaking(this._setSpeaking(0));
+        this._setSpeaking(0);
       } else if (this.getTypeDispatcher() === 'video') {
         this._setVideoStatus(false);
         this._setStreamStatus(true);

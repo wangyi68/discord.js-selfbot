@@ -13,30 +13,31 @@ class ContainerComponent extends BaseMessageComponent {
 
   /**
    * @param {ContainerComponent | APIContainerComponent} [data={}] The data
+   * @param {Client} [client] The client constructing this component, if provided
    */
-  constructor(data = {}) {
+  constructor(data = {}, client = null) {
     super({ type: 'CONTAINER' });
 
-    this.setup(data);
+    this.setup(data, client);
   }
 
-  setup(data) {
+  setup(data, client = null) {
     super.setup(data);
     /**
      * Components of the type action row, text display, section, media gallery, separator, or file
      * @type {ContainerComponents[]}
      */
-    this.components = data.components?.map(c => BaseMessageComponent.create(c)) ?? [];
+    this.components = data.components?.map(c => BaseMessageComponent.create(c, client)).filter(Boolean) ?? [];
 
     /**
      * Color for the accent on the container as RGB from 0x000000 to 0xFFFFFF
-     * @type {Number}
+     * @type {?number}
      */
-    this.accentColor = data.accent_color ?? null;
+    this.accentColor = data.accent_color ?? data.accentColor ?? null;
 
     /**
      * Whether the container should be a spoiler (or blurred out). Defaults to false.
-     * @type {Boolean}
+     * @type {boolean}
      */
     this.spoiler = data.spoiler ?? false;
   }
@@ -49,7 +50,7 @@ class ContainerComponent extends BaseMessageComponent {
   get hexAccentColor() {
     return typeof this.accentColor === 'number'
       ? `#${this.accentColor.toString(16).padStart(6, '0')}`
-      : this.accentColor ?? null;
+      : (this.accentColor ?? null);
   }
 
   /**
@@ -58,8 +59,8 @@ class ContainerComponent extends BaseMessageComponent {
   toJSON() {
     return {
       type: MessageComponentTypes[this.type],
-      components: this.components.map(c => c.toJSON()),
-      accent_color: this.accent_color,
+      components: this.components.filter(Boolean).map(c => c.toJSON()),
+      accent_color: this.accentColor,
       spoiler: this.spoiler,
     };
   }

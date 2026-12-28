@@ -72,22 +72,28 @@ class PacketHandler extends EventEmitter {
     return stream;
   }
 
-  parseBuffer(buffer) {
+  parseBuffer(buffer, userId, mediaType = 'AUDIO') {
     const { secret_key, mode } = this.receiver.connection.authentication;
     // Open packet
     if (!secret_key) return new Error('secret_key cannot be null or undefined');
+
+    const first = buffer.readUInt8(0);
+    const csrcCount = first & 0x0f;
+    let headerSize = 12 + csrcCount * 4;
+    if ((first >> 4) & 0x01) headerSize += 4;
+
+    if (buffer.length < headerSize + AUTH_TAG_LENGTH + UNPADDED_NONCE_LENGTH) {
+      return new Error('RTP packet too short');
+    }
+
     const nonce = this.getNonceBuffer();
     // Copy the last 4 bytes of unpadded nonce to the padding of (12 - 4) or (24 - 4) bytes
     buffer.copy(nonce, 0, buffer.length - UNPADDED_NONCE_LENGTH);
 
-    let headerSize = 12;
-    const first = buffer.readUint8();
-    if ((first >> 4) & 0x01) headerSize += 4;
-
-    // The unencrypted RTP header contains 12 bytes, HEADER_EXTENSION and the extension size
+    // The unencrypted RTP header contains 12 bytes + CSRC list + optional 4-byte extension header preamble
     const header = buffer.slice(0, headerSize);
 
-    // Encrypted contains the extension, if any, the opus packet, and the auth tag
+    // Encrypted contains the extension body, if any, the media payload, and the auth tag
     const encrypted = buffer.slice(headerSize, buffer.length - AUTH_TAG_LENGTH - UNPADDED_NONCE_LENGTH);
     const authTag = buffer.slice(
       buffer.length - AUTH_TAG_LENGTH - UNPADDED_NONCE_LENGTH,
@@ -121,15 +127,17 @@ class PacketHandler extends EventEmitter {
       }
     }
 
-    /*
-    // Strip decrypted RTP Header Extension if present
-    if (buffer.slice(12, 14).compare(HEADER_EXTENSION_BYTE) === 0) {
-      const headerExtensionLength = buffer.slice(14).readUInt16BE();
-      packet = packet.subarray(4 * headerExtensionLength);
+    const rtpPacket = RtpPacket.deSerialize(Buffer.concat([header, packet]));
+    const dave = this.connection.daveSession;
+    // DAVE encrypts full encoded frames, not individual RTP video fragments;
+    // only decrypt reassembled/single-packet AUDIO payloads here.
+    if (userId && dave && mediaType === 'AUDIO' && rtpPacket.payload) {
+      const decrypted = dave.decrypt(rtpPacket.payload, userId, mediaType);
+      if (decrypted === null) return null;
+      rtpPacket.payload = decrypted;
     }
-    */
 
-    return RtpPacket.deSerialize(Buffer.concat([header, packet]));
+    return rtpPacket;
   }
 
   audioReceiver(ssrc, userStat, opusPacket) {
@@ -229,19 +237,26 @@ class PacketHandler extends EventEmitter {
   }
 
   push(buffer) {
+    if (!Buffer.isBuffer(buffer) || buffer.length < 12) return;
+    // Ignore RTCP control packets (SR=200, RR=201, SDES=202, BYE=203, APP=204, RTPFB=205, PSFB=206)
+    const rawPayloadType = buffer.readUInt8(1);
+    if (rawPayloadType >= 200 && rawPayloadType <= 206) return;
+
     const ssrc = buffer.readUInt32BE(8);
     let userStat, packet;
     if (this.connection.ssrcMap.has(ssrc)) {
       userStat = this.connection.ssrcMap.get(ssrc); // Audio_ssrc
-      packet = this.parseBuffer(buffer);
+      packet = this.parseBuffer(buffer, userStat.userId, 'AUDIO');
+      if (!packet) return;
       this.audioReceiver(ssrc, userStat, packet);
       this.audioReceiverForStream(ssrc, userStat, packet);
     } else if (this.connection.ssrcMap.has(ssrc - 1)) {
       userStat = this.connection.ssrcMap.get(ssrc - 1); // Video_ssrc
-      packet = this.parseBuffer(buffer);
+      packet = this.parseBuffer(buffer, userStat.userId, 'VIDEO');
+      if (!packet) return;
       this.videoReceiver(ssrc, userStat, packet);
     }
-    if (userStat && !(packet instanceof Error)) this.receiver.emit('receiverData', userStat, packet);
+    if (userStat && packet && !(packet instanceof Error)) this.receiver.emit('receiverData', userStat, packet);
   }
 
   // When udp connection is closed (STREAM_DELETE), destroy all streams (Memory leak)

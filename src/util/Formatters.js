@@ -195,6 +195,8 @@ Formatters.time = time;
  * * `D` Long date format, consisting of day, month, and year, e.g. 20 April 2021.
  * * `f` Short date-time format, consisting of short date and short time formats, e.g. 20 April 2021 16:20.
  * * `F` Long date-time format, consisting of long date and short time formats, e.g. Tuesday, 20 April 2021 16:20.
+ * * `s` Short date/short time format, e.g. 20/04/2021, 16:20.
+ * * `S` Short date/medium time format, e.g. 20/04/2021, 16:20:30.
  * * `R` Relative time format, consisting of a relative duration format, e.g. 2 months ago.
  * @typedef {string} TimestampStylesString
  */

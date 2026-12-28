@@ -18,6 +18,7 @@ class MessageSelectMenu extends BaseMessageComponent {
    * @property {MessageSelectOption[]} [options] Options for the select menu
    * @property {boolean} [disabled=false] Disables the select menu to prevent interactions
    * @property {ChannelType[]} [channelTypes] List of channel types to include in the ChannelSelect component
+   * @property {string[]} [values] Selected values for this select menu (e.g. when used inside a modal)
    */
 
   /**
@@ -93,6 +94,22 @@ class MessageSelectMenu extends BaseMessageComponent {
       data.channel_types?.map(channelType =>
         typeof channelType === 'string' ? channelType : ChannelTypes[channelType],
       ) ?? [];
+
+    /**
+     * The selected values of this select menu
+     * @type {string[]}
+     */
+    this.values = Array.isArray(data.values) ? [...data.values] : this.options.filter(o => o.default).map(o => o.value);
+  }
+
+  /**
+   * Sets the selected values of this select menu.
+   * @param {...(string|string[])} values The values to select
+   * @returns {MessageSelectMenu}
+   */
+  setValues(...values) {
+    this.values = values.flat(Infinity).map(String);
+    return this;
   }
 
   /**

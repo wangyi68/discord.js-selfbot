@@ -15,11 +15,15 @@ const Util = require('../util/Util');
  */
 class ClientUser extends User {
   #packageName = null;
-  #intervalSamsungPresence = setInterval(() => {
-    this.client.emit('debug', `[UPDATE] Samsung Presence: ${this.#packageName}`);
-    if (!this.#packageName) return;
-    this.setSamsungActivity(this.#packageName, 'UPDATE');
-  }, 1000 * 60 * 10).unref();
+  // eslint-disable-next-line no-unused-private-class-members
+  #intervalSamsungPresence = setInterval(
+    () => {
+      this.client.emit('debug', `[UPDATE] Samsung Presence: ${this.#packageName}`);
+      if (!this.#packageName) return;
+      this.setSamsungActivity(this.#packageName, 'UPDATE');
+    },
+    1000 * 60 * 10,
+  ).unref();
 
   _patch(data) {
     super._patch(data);
@@ -202,7 +206,6 @@ class ClientUser extends User {
    * @example
    * // Set the client user's presence
    * client.user.setPresence({ activities: [{ name: 'with discord.js' }], status: 'idle' });
-   * @see {@link https://github.com/aiko-chan-ai/discord.js-selfbot-v13/blob/main/Document/RichPresence.md}
    */
   setPresence(data) {
     return this.client.presence.set(data);
@@ -247,7 +250,6 @@ class ClientUser extends User {
    * @example
    * // Set the client user's activity
    * client.user.setActivity('discord.js', { type: 'WATCHING' });
-   * @see {@link https://github.com/aiko-chan-ai/discord.js-selfbot-v13/blob/main/Document/RichPresence.md}
    */
   setActivity(name, options = {}) {
     if (!name) return this.setPresence({ activities: [], shardId: options.shardId });

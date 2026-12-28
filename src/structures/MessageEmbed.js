@@ -2,6 +2,7 @@
 
 const process = require('node:process');
 const { RangeError } = require('../errors');
+const EmbedFlags = require('../util/EmbedFlags');
 const Util = require('../util/Util');
 
 let deprecationEmittedForSetAuthor = false;
@@ -37,7 +38,6 @@ class MessageEmbed {
    * @property {Partial<MessageEmbedFooter>} [footer] The footer of this embed
    */
 
-  // eslint-disable-next-line valid-jsdoc
   /**
    * @param {MessageEmbed|MessageEmbedOptions|APIEmbed} [data={}] MessageEmbed to clone or raw embed data
    */
@@ -51,9 +51,11 @@ class MessageEmbed {
      * * `rich` - a generic embed rendered from embed attributes
      * * `image` - an image embed
      * * `video` - a video embed
+     * * `audio` - an audio embed
      * * `gifv` - an animated gif image embed rendered as a video embed
      * * `article` - an article embed
      * * `link` - a link embed
+     * * `components` - a component embed
      * @type {string}
      * @see {@link https://discord.com/developers/docs/resources/channel#embed-object-embed-types}
      * @deprecated
@@ -175,6 +177,42 @@ class MessageEmbed {
       : null;
 
     /**
+     * Represents the audio of a MessageEmbed
+     * @typedef {Object} MessageEmbedAudio
+     * @property {string} [url] URL of this audio
+     * @property {string} [proxyURL] ProxyURL for this audio
+     * @property {string} [contentType] Content type of this audio
+     * @property {string} [description] Description of this audio
+     */
+
+    /**
+     * The audio of this embed (if there is one)
+     * @type {?MessageEmbedAudio}
+     * @readonly
+     */
+    this.audio = data.audio
+      ? {
+          url: data.audio.url,
+          proxyURL: data.audio.proxyURL ?? data.audio.proxy_url,
+          contentType: data.audio.contentType ?? data.audio.content_type,
+          description: data.audio.description,
+        }
+      : null;
+
+    /**
+     * The flags of this embed
+     * @type {?Readonly<EmbedFlags>}
+     */
+    this.flags = 'flags' in data && data.flags !== undefined ? new EmbedFlags(data.flags).freeze() : null;
+
+    /**
+     * Raw embed components, if any
+     * @type {Array<Object>}
+     * @private
+     */
+    this._components = Array.isArray(data.components) ? data.components : [];
+
+    /**
      * Represents the author field of a MessageEmbed
      * @typedef {Object} MessageEmbedAuthor
      * @property {string} name The name of this author
@@ -254,6 +292,15 @@ class MessageEmbed {
   }
 
   /**
+   * The components attached to this embed, if any
+   * @type {Array<Object>}
+   * @readonly
+   */
+  get components() {
+    return this._components;
+  }
+
+  /**
    * The accumulated length for the embed title, description, fields, footer text, and author name
    * @type {number}
    * @readonly
@@ -293,6 +340,7 @@ class MessageEmbed {
       this.image?.url === embed.image?.url &&
       this.thumbnail?.url === embed.thumbnail?.url &&
       this.video?.url === embed.video?.url &&
+      this.audio?.url === embed.audio?.url &&
       this.provider?.name === embed.provider?.name &&
       this.provider?.url === embed.provider?.url
     );
@@ -541,6 +589,17 @@ class MessageEmbed {
         height: this.video.height,
         width: this.video.width,
       },
+      ...(this.audio
+        ? {
+            audio: {
+              url: this.audio.url,
+              proxy_url: this.audio.proxyURL,
+              content_type: this.audio.contentType,
+              description: this.audio.description,
+            },
+          }
+        : {}),
+      ...(this.flags ? { flags: this.flags.bitfield } : {}),
       provider: this.provider && {
         name: this.provider.name,
         url: this.provider.url,

@@ -42,8 +42,19 @@ class Intents extends BitField {}
  * * `DIRECT_MESSAGE_TYPING`
  * * `MESSAGE_CONTENT`
  * * `GUILD_SCHEDULED_EVENTS`
+ * * `GUILD_EMBEDDED_ACTIVITIES`
+ * * `PRIVATE_CHANNELS`
+ * * `CALLS`
  * * `AUTO_MODERATION_CONFIGURATION`
  * * `AUTO_MODERATION_EXECUTION`
+ * * `USER_RELATIONSHIPS`
+ * * `USER_PRESENCE`
+ * * `GUILD_MESSAGE_POLLS`
+ * * `DIRECT_MESSAGE_POLLS`
+ * * `DIRECT_EMBEDDED_ACTIVITIES`
+ * * `LOBBIES`
+ * * `LOBBY_DELETE`
+ * * `UNKNOWN_29`
  * @type {Object}
  * @see {@link https://discord.com/developers/docs/topics/gateway#list-of-intents}
  */
@@ -65,8 +76,19 @@ Intents.FLAGS = {
   DIRECT_MESSAGE_TYPING: 1 << 14,
   MESSAGE_CONTENT: 1 << 15,
   GUILD_SCHEDULED_EVENTS: 1 << 16,
+  GUILD_EMBEDDED_ACTIVITIES: 1 << 17,
+  PRIVATE_CHANNELS: 1 << 18,
+  CALLS: 1 << 19,
   AUTO_MODERATION_CONFIGURATION: 1 << 20,
   AUTO_MODERATION_EXECUTION: 1 << 21,
+  USER_RELATIONSHIPS: 1 << 22,
+  USER_PRESENCE: 1 << 23,
+  GUILD_MESSAGE_POLLS: 1 << 24,
+  DIRECT_MESSAGE_POLLS: 1 << 25,
+  DIRECT_EMBEDDED_ACTIVITIES: 1 << 26,
+  LOBBIES: 1 << 27,
+  LOBBY_DELETE: 1 << 28,
+  UNKNOWN_29: 1 << 29,
 };
 
 Intents.ALL = Object.values(Intents.FLAGS).reduce((all, p) => all | p, 0);

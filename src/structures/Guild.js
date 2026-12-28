@@ -227,37 +227,51 @@ class Guild extends AnonymousGuild {
 
     /**
      * An array of enabled guild features, here are the possible values:
+     * * ANIMATED_BANNER
      * * ANIMATED_ICON
+     * * APPLICATION_COMMAND_PERMISSIONS_V2
      * * AUTO_MODERATION
      * * BANNER
      * * COMMERCE
      * * COMMUNITY
      * * CREATOR_MONETIZABLE_PROVISIONAL
      * * CREATOR_STORE_PAGE
+     * * DEVELOPER_SUPPORT_SERVER
      * * DISCOVERABLE
+     * * ENHANCED_ROLE_COLORS
      * * FEATURABLE
+     * * GUESTS_ENABLED
+     * * GUILD_TAGS
+     * * HAS_DIRECTORY_ENTRY
+     * * HUB
      * * INVITES_DISABLED
      * * INVITE_SPLASH
+     * * LINKED_TO_HUB
      * * MEMBER_VERIFICATION_GATE_ENABLED
+     * * MORE_SOUNDBOARD
+     * * MORE_STICKERS
      * * NEWS
      * * PARTNERED
+     * * PIN_PERMISSION_MIGRATION_COMPLETE
      * * PREVIEW_ENABLED
+     * * PRUNE_REQUIRES_ADMIN
+     * * RAID_ALERTS_DISABLED
+     * * RELAY_ENABLED
+     * * ROLE_ICONS
+     * * ROLE_SUBSCRIPTIONS_AVAILABLE_FOR_PURCHASE
+     * * ROLE_SUBSCRIPTIONS_ENABLED
+     * * SEVEN_DAY_THREAD_ARCHIVE
+     * * SOUNDBOARD
+     * * THREE_DAY_THREAD_ARCHIVE
+     * * TICKETED_EVENTS_ENABLED
      * * VANITY_URL
      * * VERIFIED
      * * VIP_REGIONS
      * * WELCOME_SCREEN_ENABLED
-     * * TICKETED_EVENTS_ENABLED
      * * MONETIZATION_ENABLED
      * <warn>`MONETIZATION_ENABLED` has been replaced.
      * See [this pull request](https://github.com/discord/discord-api-docs/pull/5724) for more information.</warn>
-     * * MORE_STICKERS
-     * * THREE_DAY_THREAD_ARCHIVE
-     * * SEVEN_DAY_THREAD_ARCHIVE
      * * PRIVATE_THREADS
-     * * ROLE_ICONS
-     * * RAID_ALERTS_DISABLED
-     * * ROLE_SUBSCRIPTIONS_AVAILABLE_FOR_PURCHASE
-     * * ROLE_SUBSCRIPTIONS_ENABLED
      * @typedef {string} Features
      * @see {@link https://discord.com/developers/docs/resources/guild#guild-object-guild-features}
      */
@@ -688,6 +702,15 @@ class Guild extends AnonymousGuild {
       default:
         return 96_000;
     }
+  }
+
+  /**
+   * The maximum stage bitrate available for this guild
+   * @type {number}
+   * @readonly
+   */
+  get maximumStageBitrate() {
+    return 64_000;
   }
 
   /**

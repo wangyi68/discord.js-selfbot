@@ -96,6 +96,7 @@ class Permissions extends BitField {
  * * `MANAGE_ROLES`
  * * `MANAGE_WEBHOOKS`
  * * `MANAGE_EMOJIS_AND_STICKERS`
+ * * `MANAGE_GUILD_EXPRESSIONS`
  * * `USE_APPLICATION_COMMANDS`
  * * `REQUEST_TO_SPEAK`
  * * `MANAGE_EVENTS`
@@ -118,6 +119,8 @@ class Permissions extends BitField {
  * * `SET_VOICE_CHANNEL_STATUS`
  * * `SEND_POLLS`
  * * `USE_EXTERNAL_APPS`
+ * * `PIN_MESSAGES`
+ * * `BYPASS_SLOWMODE`
  * @type {Object<string, bigint>}
  * @see {@link https://discord.com/developers/docs/topics/permissions#permissions-bitwise-permission-flags}
  */
@@ -153,6 +156,7 @@ Permissions.FLAGS = {
   MANAGE_ROLES: 1n << 28n,
   MANAGE_WEBHOOKS: 1n << 29n,
   MANAGE_EMOJIS_AND_STICKERS: 1n << 30n,
+  MANAGE_GUILD_EXPRESSIONS: 1n << 30n,
   USE_APPLICATION_COMMANDS: 1n << 31n,
   REQUEST_TO_SPEAK: 1n << 32n,
   MANAGE_EVENTS: 1n << 33n,
@@ -176,6 +180,8 @@ Permissions.FLAGS = {
   SET_VOICE_CHANNEL_STATUS: 1n << 48n,
   SEND_POLLS: 1n << 49n,
   USE_EXTERNAL_APPS: 1n << 50n,
+  PIN_MESSAGES: 1n << 51n,
+  BYPASS_SLOWMODE: 1n << 52n,
 };
 
 /**

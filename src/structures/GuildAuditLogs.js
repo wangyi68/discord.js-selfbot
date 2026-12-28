@@ -58,6 +58,7 @@ const Targets = {
   SOUNDBOARD_SOUND: 'SOUNDBOARD_SOUND',
   GUILD_ONBOARDING_PROMPT: 'GUILD_ONBOARDING_PROMPT',
   GUILD_ONBOARDING: 'GUILD_ONBOARDING',
+  GUILD_HOME_SETTINGS: 'GUILD_HOME_SETTINGS',
   UNKNOWN: 'UNKNOWN',
 };
 
@@ -71,6 +72,7 @@ const Targets = {
  * * CHANNEL_OVERWRITE_CREATE: 13
  * * CHANNEL_OVERWRITE_UPDATE: 14
  * * CHANNEL_OVERWRITE_DELETE: 15
+ * * CHANNEL_POSITION_UPDATE: 16
  * * MEMBER_KICK: 20
  * * MEMBER_PRUNE: 21
  * * MEMBER_BAN_ADD: 22
@@ -83,6 +85,7 @@ const Targets = {
  * * ROLE_CREATE: 30
  * * ROLE_UPDATE: 31
  * * ROLE_DELETE: 32
+ * * ROLE_POSITION_UPDATE: 33
  * * INVITE_CREATE: 40
  * * INVITE_UPDATE: 41
  * * INVITE_DELETE: 42
@@ -112,12 +115,27 @@ const Targets = {
  * * THREAD_UPDATE: 111
  * * THREAD_DELETE: 112
  * * APPLICATION_COMMAND_PERMISSION_UPDATE: 121
+ * * SOUNDBOARD_SOUND_CREATE: 130
+ * * SOUNDBOARD_SOUND_UPDATE: 131
+ * * SOUNDBOARD_SOUND_DELETE: 132
  * * AUTO_MODERATION_RULE_CREATE: 140
  * * AUTO_MODERATION_RULE_UPDATE: 141
  * * AUTO_MODERATION_RULE_DELETE: 142
  * * AUTO_MODERATION_BLOCK_MESSAGE: 143
  * * AUTO_MODERATION_FLAG_TO_CHANNEL: 144
  * * AUTO_MODERATION_USER_COMMUNICATION_DISABLED: 145
+ * * AUTO_MODERATION_QUARANTINE_USER: 146
+ * * CREATOR_MONETIZATION_REQUEST_CREATED: 150
+ * * CREATOR_MONETIZATION_TERMS_ACCEPTED: 151
+ * * ONBOARDING_PROMPT_CREATE: 163
+ * * ONBOARDING_PROMPT_UPDATE: 164
+ * * ONBOARDING_PROMPT_DELETE: 165
+ * * ONBOARDING_CREATE: 166
+ * * ONBOARDING_UPDATE: 167
+ * * HOME_SETTINGS_CREATE: 190
+ * * HOME_SETTINGS_UPDATE: 191
+ * * VOICE_CHANNEL_STATUS_CREATE: 192
+ * * VOICE_CHANNEL_STATUS_DELETE: 193
  * @typedef {?(number|string)} AuditLogAction
  * @see {@link https://discord.com/developers/docs/resources/audit-log#audit-log-entry-object-audit-log-events}
  */
@@ -136,6 +154,7 @@ const Actions = {
   CHANNEL_OVERWRITE_CREATE: 13,
   CHANNEL_OVERWRITE_UPDATE: 14,
   CHANNEL_OVERWRITE_DELETE: 15,
+  CHANNEL_POSITION_UPDATE: 16,
   MEMBER_KICK: 20,
   MEMBER_PRUNE: 21,
   MEMBER_BAN_ADD: 22,
@@ -148,6 +167,7 @@ const Actions = {
   ROLE_CREATE: 30,
   ROLE_UPDATE: 31,
   ROLE_DELETE: 32,
+  ROLE_POSITION_UPDATE: 33,
   INVITE_CREATE: 40,
   INVITE_UPDATE: 41,
   INVITE_DELETE: 42,
@@ -177,12 +197,27 @@ const Actions = {
   THREAD_UPDATE: 111,
   THREAD_DELETE: 112,
   APPLICATION_COMMAND_PERMISSION_UPDATE: 121,
+  SOUNDBOARD_SOUND_CREATE: 130,
+  SOUNDBOARD_SOUND_UPDATE: 131,
+  SOUNDBOARD_SOUND_DELETE: 132,
   AUTO_MODERATION_RULE_CREATE: 140,
   AUTO_MODERATION_RULE_UPDATE: 141,
   AUTO_MODERATION_RULE_DELETE: 142,
   AUTO_MODERATION_BLOCK_MESSAGE: 143,
   AUTO_MODERATION_FLAG_TO_CHANNEL: 144,
   AUTO_MODERATION_USER_COMMUNICATION_DISABLED: 145,
+  AUTO_MODERATION_QUARANTINE_USER: 146,
+  CREATOR_MONETIZATION_REQUEST_CREATED: 150,
+  CREATOR_MONETIZATION_TERMS_ACCEPTED: 151,
+  ONBOARDING_PROMPT_CREATE: 163,
+  ONBOARDING_PROMPT_UPDATE: 164,
+  ONBOARDING_PROMPT_DELETE: 165,
+  ONBOARDING_CREATE: 166,
+  ONBOARDING_UPDATE: 167,
+  HOME_SETTINGS_CREATE: 190,
+  HOME_SETTINGS_UPDATE: 191,
+  VOICE_CHANNEL_STATUS_CREATE: 192,
+  VOICE_CHANNEL_STATUS_DELETE: 193,
 };
 
 /**
@@ -232,7 +267,7 @@ class GuildAuditLogs {
      * @type {Collection<Snowflake, AutoModerationRule>}
      * @private
      */
-    this.autoModerationRules = data.auto_moderation_rules.reduce(
+    this.autoModerationRules = (data.auto_moderation_rules ?? []).reduce(
       (autoModerationRules, autoModerationRule) =>
         autoModerationRules.set(autoModerationRule.id, guild.autoModerationRules._add(autoModerationRule)),
       new Collection(),
@@ -302,11 +337,14 @@ class GuildAuditLogs {
     if (target < 110) return Targets.GUILD_SCHEDULED_EVENT;
     if (target < 120) return Targets.THREAD;
     if (target < 130) return Targets.APPLICATION_COMMAND;
-    if (target < 140) return Targets.SOUNDBOARD_SOUND; // !Todo
+    if (target < 140) return Targets.SOUNDBOARD_SOUND;
     if (target < 143) return Targets.AUTO_MODERATION;
-    if (target < 146) return Targets.USER;
-    if (target >= 163 && target <= 165) return Targets.GUILD_ONBOARDING_PROMPT; // !Todo
-    if (target >= 160 && target < 170) return Targets.GUILD_ONBOARDING; // !Todo
+    if (target < 147) return Targets.USER;
+    if (target >= 150 && target < 160) return Targets.GUILD;
+    if (target >= 163 && target <= 165) return Targets.GUILD_ONBOARDING_PROMPT;
+    if (target >= 160 && target < 170) return Targets.GUILD_ONBOARDING;
+    if (target >= 190 && target <= 191) return Targets.GUILD_HOME_SETTINGS;
+    if (target >= 192 && target <= 193) return Targets.CHANNEL;
     return Targets.UNKNOWN;
   }
 
@@ -341,8 +379,15 @@ class GuildAuditLogs {
         Actions.STICKER_CREATE,
         Actions.GUILD_SCHEDULED_EVENT_CREATE,
         Actions.THREAD_CREATE,
+        Actions.SOUNDBOARD_SOUND_CREATE,
         Actions.AUTO_MODERATION_RULE_CREATE,
         Actions.AUTO_MODERATION_BLOCK_MESSAGE,
+        Actions.CREATOR_MONETIZATION_REQUEST_CREATED,
+        Actions.CREATOR_MONETIZATION_TERMS_ACCEPTED,
+        Actions.ONBOARDING_PROMPT_CREATE,
+        Actions.ONBOARDING_CREATE,
+        Actions.HOME_SETTINGS_CREATE,
+        Actions.VOICE_CHANNEL_STATUS_CREATE,
       ].includes(action)
     ) {
       return 'CREATE';
@@ -368,7 +413,10 @@ class GuildAuditLogs {
         Actions.STICKER_DELETE,
         Actions.GUILD_SCHEDULED_EVENT_DELETE,
         Actions.THREAD_DELETE,
+        Actions.SOUNDBOARD_SOUND_DELETE,
         Actions.AUTO_MODERATION_RULE_DELETE,
+        Actions.ONBOARDING_PROMPT_DELETE,
+        Actions.VOICE_CHANNEL_STATUS_DELETE,
       ].includes(action)
     ) {
       return 'DELETE';
@@ -379,10 +427,12 @@ class GuildAuditLogs {
         Actions.GUILD_UPDATE,
         Actions.CHANNEL_UPDATE,
         Actions.CHANNEL_OVERWRITE_UPDATE,
+        Actions.CHANNEL_POSITION_UPDATE,
         Actions.MEMBER_UPDATE,
         Actions.MEMBER_ROLE_UPDATE,
         Actions.MEMBER_MOVE,
         Actions.ROLE_UPDATE,
+        Actions.ROLE_POSITION_UPDATE,
         Actions.INVITE_UPDATE,
         Actions.WEBHOOK_UPDATE,
         Actions.EMOJI_UPDATE,
@@ -392,7 +442,11 @@ class GuildAuditLogs {
         Actions.GUILD_SCHEDULED_EVENT_UPDATE,
         Actions.THREAD_UPDATE,
         Actions.APPLICATION_COMMAND_PERMISSION_UPDATE,
+        Actions.SOUNDBOARD_SOUND_UPDATE,
         Actions.AUTO_MODERATION_RULE_UPDATE,
+        Actions.ONBOARDING_PROMPT_UPDATE,
+        Actions.ONBOARDING_UPDATE,
+        Actions.HOME_SETTINGS_UPDATE,
       ].includes(action)
     ) {
       return 'UPDATE';
@@ -449,7 +503,7 @@ class GuildAuditLogsEntry {
     this.executor = data.user_id
       ? guild.client.options.partials.includes(PartialTypes.USER)
         ? guild.client.users._add({ id: data.user_id })
-        : guild.client.users.cache.get(data.user_id) ?? null
+        : (guild.client.users.cache.get(data.user_id) ?? null)
       : null;
 
     /**
@@ -582,7 +636,7 @@ class GuildAuditLogsEntry {
     } else if (targetType === Targets.USER && data.target_id) {
       this.target = guild.client.options.partials.includes(PartialTypes.USER)
         ? guild.client.users._add({ id: data.target_id })
-        : guild.client.users.cache.get(data.target_id) ?? null;
+        : (guild.client.users.cache.get(data.target_id) ?? null);
     } else if (targetType === Targets.GUILD) {
       this.target = guild.client.guilds.cache.get(data.target_id);
     } else if (targetType === Targets.WEBHOOK) {
@@ -603,7 +657,7 @@ class GuildAuditLogsEntry {
         );
     } else if (targetType === Targets.INVITE) {
       let change = this.changes.find(c => c.key === 'code');
-      change = change.new ?? change.old;
+      change = change?.new ?? change?.old;
 
       this.target =
         guild.invites.cache.get(change) ??
@@ -621,8 +675,8 @@ class GuildAuditLogsEntry {
       // Discord sends a channel id for the MESSAGE_BULK_DELETE action type.
       this.target =
         data.action_type === Actions.MESSAGE_BULK_DELETE
-          ? guild.channels.cache.get(data.target_id) ?? { id: data.target_id }
-          : guild.client.users.cache.get(data.target_id) ?? null;
+          ? (guild.channels.cache.get(data.target_id) ?? { id: data.target_id })
+          : (guild.client.users.cache.get(data.target_id) ?? null);
     } else if (targetType === Targets.INTEGRATION) {
       this.target =
         logs?.integrations.get(data.target_id) ??

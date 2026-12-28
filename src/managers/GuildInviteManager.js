@@ -5,6 +5,7 @@ const CachedManager = require('./CachedManager');
 const { Error } = require('../errors');
 const Invite = require('../structures/Invite');
 const DataResolver = require('../util/DataResolver');
+const InviteFlags = require('../util/InviteFlags');
 
 /**
  * Manages API methods for GuildInvites and stores their cache.
@@ -177,21 +178,50 @@ class GuildInviteManager extends CachedManager {
    */
   async create(
     channel,
-    { temporary = false, maxAge = 86400, maxUses = 0, unique, targetUser, targetApplication, targetType, reason } = {},
+    {
+      temporary = false,
+      maxAge = 86400,
+      maxUses = 0,
+      unique,
+      targetUser,
+      targetApplication,
+      targetType,
+      flags,
+      targetUserIds,
+      roleIds,
+      targetUsersFile,
+      reason,
+    } = {},
   ) {
     const id = this.guild.channels.resolveId(channel);
     if (!id) throw new Error('GUILD_CHANNEL_RESOLVE');
 
+    const data = {
+      temporary,
+      max_age: maxAge,
+      max_uses: maxUses,
+      unique,
+      target_user_id: this.client.users.resolveId(targetUser),
+      target_application_id: targetApplication?.id ?? targetApplication?.applicationId ?? targetApplication,
+      target_type: targetType,
+      flags: flags !== undefined ? InviteFlags.resolve(flags) : undefined,
+      target_user_ids: targetUserIds,
+      role_ids: roleIds,
+    };
+
+    const files = targetUsersFile
+      ? [
+          {
+            key: 'target_users_file',
+            name: 'target_users_file.csv',
+            file: await DataResolver.resolveFile(targetUsersFile),
+          },
+        ]
+      : undefined;
+
     const invite = await this.client.api.channels(id).invites.post({
-      data: {
-        temporary,
-        max_age: maxAge,
-        max_uses: maxUses,
-        unique,
-        target_user_id: this.client.users.resolveId(targetUser),
-        target_application_id: targetApplication?.id ?? targetApplication?.applicationId ?? targetApplication,
-        target_type: targetType,
-      },
+      data,
+      files,
       reason,
     });
     return new Invite(this.client, invite);

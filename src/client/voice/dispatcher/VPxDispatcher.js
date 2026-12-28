@@ -42,7 +42,9 @@ class VP8Dispatcher extends VideoDispatcher {
   }
 
   _codecCallback(chunk) {
-    const chunkSplit = this.partitionMtu(chunk).map((c, i) => this.makeChunk(c, i === 0));
+    const dave = this.player.voiceConnection.daveSession;
+    const frame = dave ? dave.encryptVideo('VP8', chunk) : chunk;
+    const chunkSplit = this.partitionMtu(frame).map((c, i) => this.makeChunk(c, i === 0));
     for (let i = 0; i < chunkSplit.length; i++) {
       this._playChunk(chunkSplit[i], i + 1 === chunkSplit.length);
     }

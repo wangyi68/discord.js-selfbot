@@ -2,7 +2,7 @@
 
 const BaseMessageComponent = require('./BaseMessageComponent');
 const UnfurledMediaItem = require('./UnfurledMediaItem');
-const { MessageComponentTypes } = require('../util/Constants');
+const { MessageComponentTypes, ThumbnailSizes } = require('../util/Constants');
 
 class ThumbnailComponent extends BaseMessageComponent {
   /**
@@ -36,9 +36,31 @@ class ThumbnailComponent extends BaseMessageComponent {
 
     /**
      * Whether the thumbnail should be a spoiler (or blurred out). Defaults to false
-     * @type {Boolean}
+     * @type {boolean}
      */
     this.spoiler = data.spoiler ?? false;
+
+    /**
+     * The size of this thumbnail component
+     * @type {?ThumbnailSize}
+     */
+    this.size =
+      data.size !== undefined && data.size !== null
+        ? typeof data.size === 'string'
+          ? data.size
+          : (ThumbnailSizes[data.size] ?? null)
+        : null;
+  }
+
+  /**
+   * Sets the size of this thumbnail component.
+   * @param {?(ThumbnailSize|number)} size The thumbnail size
+   * @returns {ThumbnailComponent}
+   */
+  setSize(size) {
+    this.size =
+      size !== undefined && size !== null ? (typeof size === 'string' ? size : (ThumbnailSizes[size] ?? null)) : null;
+    return this;
   }
 
   /**
@@ -50,6 +72,7 @@ class ThumbnailComponent extends BaseMessageComponent {
       media: this.media.toJSON(),
       description: this.description,
       spoiler: this.spoiler,
+      ...(this.size !== null ? { size: ThumbnailSizes[this.size] } : {}),
     };
   }
 }

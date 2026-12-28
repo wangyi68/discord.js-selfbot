@@ -48,9 +48,9 @@ class Poll extends Base {
 
     /**
      * The timestamp when this poll expires
-     * @type {number}
+     * @type {?number}
      */
-    this.expiresTimestamp = Date.parse(data.expiry);
+    this.expiresTimestamp = data.expiry ? Date.parse(data.expiry) : null;
 
     /**
      * Whether this poll allows multiple answers
@@ -86,11 +86,11 @@ class Poll extends Base {
 
   /**
    * The date when this poll expires
-   * @type {Date}
+   * @type {?Date}
    * @readonly
    */
   get expiresAt() {
-    return new Date(this.expiresTimestamp);
+    return this.expiresTimestamp ? new Date(this.expiresTimestamp) : null;
   }
 
   /**
@@ -98,10 +98,14 @@ class Poll extends Base {
    * @returns {Promise<Message>}
    */
   async end() {
-    if (Date.now() > this.expiresTimestamp) {
+    if (this.expiresTimestamp && Date.now() > this.expiresTimestamp) {
       throw new Error('POLL_ALREADY_EXPIRED');
     }
-    return this.message.channel.messages.endPoll(this.message.id);
+    if (this.message.channel) {
+      return this.message.channel.messages.endPoll(this.message.id);
+    }
+    const data = await this.client.api.channels(this.message.channelId).polls(this.message.id).expire.post();
+    return new this.message.constructor(this.client, data);
   }
 }
 

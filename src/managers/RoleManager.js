@@ -72,7 +72,7 @@ class RoleManager extends CachedManager {
     const data = await this.client.api.guilds(this.guild.id).roles.get();
     const roles = new Collection();
     for (const role of data) roles.set(role.id, this._add(role, cache));
-    return id ? roles.get(id) ?? null : roles;
+    return id ? (roles.get(id) ?? null) : roles;
   }
 
   /**
@@ -133,7 +133,7 @@ class RoleManager extends CachedManager {
    * @property {ColorResolvable} [tertiaryColor] The tertiary color of the role.
    * When sending `tertiaryColor` the API enforces the role color to be a holographic style
    * with values of `primaryColor = 11127295`, `secondaryColor = 16759788`, and `tertiaryColor = 16761760`.
-   * These values are available as a constant: `Constants.HolographicStyle`
+   * These values are available as a constant: `Constants.HolographicStyles`
    */
 
   /**

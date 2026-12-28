@@ -17,6 +17,7 @@ class MessageButton extends BaseMessageComponent {
    * @property {MessageButtonStyleResolvable} [style] The style of this button
    * @property {EmojiIdentifierResolvable} [emoji] The emoji to be displayed to the left of the text
    * @property {string} [url] Optional URL for link-style buttons
+   * @property {Snowflake} [skuId] Optional SKU id for premium-style buttons
    * @property {boolean} [disabled=false] Disables the button to prevent interactions
    */
 
@@ -60,6 +61,12 @@ class MessageButton extends BaseMessageComponent {
      * @type {?string}
      */
     this.url = data.url ?? null;
+
+    /**
+     * The SKU id for this button, if it is a Premium style button
+     * @type {?Snowflake}
+     */
+    this.skuId = data.sku_id ?? data.skuId ?? null;
 
     /**
      * Whether this button is currently disabled
@@ -130,6 +137,17 @@ class MessageButton extends BaseMessageComponent {
   }
 
   /**
+   * Sets the SKU id of this button.
+   * <info>MessageButton#style must be PREMIUM when setting a SKU id</info>
+   * @param {Snowflake} skuId The SKU id of this button
+   * @returns {MessageButton}
+   */
+  setSKUId(skuId) {
+    this.skuId = skuId;
+    return this;
+  }
+
+  /**
    * Transforms the button to a plain object.
    * @returns {APIMessageButton} The raw data of this button
    */
@@ -142,6 +160,7 @@ class MessageButton extends BaseMessageComponent {
       style: MessageButtonStyles[this.style],
       type: MessageComponentTypes[this.type],
       url: this.url,
+      ...(this.skuId !== null ? { sku_id: this.skuId } : {}),
     };
   }
 

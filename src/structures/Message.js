@@ -20,6 +20,7 @@ const {
   SystemMessageTypes,
   MessageComponentTypes,
   MessageReferenceTypes,
+  BaseThemeTypes,
 } = require('../util/Constants');
 const MessageFlags = require('../util/MessageFlags');
 const Permissions = require('../util/Permissions');
@@ -169,7 +170,7 @@ class Message extends Base {
        * An array of components in the message
        * @type {TopLevelComponent[]}
        */
-      this.components = data.components.map(c => BaseMessageComponent.create(c, this.client));
+      this.components = data.components.map(c => BaseMessageComponent.create(c, this.client)).filter(Boolean);
     } else {
       this.components = this.components?.slice() ?? [];
     }
@@ -390,6 +391,7 @@ class Message extends Base {
        * @type {Collection<Snowflake, Message>}
        */
       this.messageSnapshots = data.message_snapshots.reduce((coll, snapshot) => {
+        if (!this.reference) return coll;
         const channel = this.client.channels.cache.get(this.reference.channelId);
         const snapshotData = {
           ...snapshot.message,
@@ -405,6 +407,45 @@ class Message extends Base {
       }, new Collection());
     } else {
       this.messageSnapshots ??= new Collection();
+    }
+
+    if ('actor' in data) {
+      /**
+       * The user who triggered or acted on this message, if applicable
+       * @type {?User}
+       */
+      this.actor = data.actor ? this.client.users._add(data.actor) : null;
+    } else {
+      this.actor ??= null;
+    }
+
+    /**
+     * A shared client theme attached to a message
+     * @typedef {Object} SharedClientTheme
+     * @property {string[]} colors The hex colors used in the theme gradient
+     * @property {number} gradientAngle The gradient angle in degrees
+     * @property {number} baseMix The base mix percentage
+     * @property {?BaseThemeType} baseTheme The base theme type
+     */
+
+    if ('shared_client_theme' in data) {
+      /**
+       * The shared client theme attached to this message, if any
+       * @type {?SharedClientTheme}
+       */
+      this.sharedClientTheme = data.shared_client_theme
+        ? {
+            colors: data.shared_client_theme.colors,
+            gradientAngle: data.shared_client_theme.gradient_angle,
+            baseMix: data.shared_client_theme.base_mix,
+            baseTheme:
+              data.shared_client_theme.base_theme === null || data.shared_client_theme.base_theme === undefined
+                ? null
+                : (BaseThemeTypes[data.shared_client_theme.base_theme] ?? null),
+          }
+        : null;
+    } else {
+      this.sharedClientTheme ??= null;
     }
 
     /**
@@ -608,9 +649,9 @@ class Message extends Base {
   get editable() {
     const precheck = Boolean(
       this.author.id === this.client.user.id &&
-        !deletedMessages.has(this) &&
-        (!this.guild || this.channel?.viewable) &&
-        this.reference?.type !== 'FORWARD',
+      !deletedMessages.has(this) &&
+      (!this.guild || this.channel?.viewable) &&
+      this.reference?.type !== 'FORWARD',
     );
 
     // Regardless of permissions thread messages cannot be edited if
@@ -650,8 +691,8 @@ class Message extends Base {
 
     return Boolean(
       this.author.id === this.client.user.id ||
-        (permissions.has(Permissions.FLAGS.MANAGE_MESSAGES, false) &&
-          this.guild.members.me.communicationDisabledUntilTimestamp < Date.now()),
+      (permissions.has(Permissions.FLAGS.MANAGE_MESSAGES, false) &&
+        this.guild.members.me.communicationDisabledUntilTimestamp < Date.now()),
     );
   }
 
@@ -676,10 +717,9 @@ class Message extends Base {
     const { channel } = this;
     return Boolean(
       !this.system &&
-        !deletedMessages.has(this) &&
-        (!this.guild ||
-          (channel?.viewable &&
-            channel?.permissionsFor(this.client.user)?.has(Permissions.FLAGS.MANAGE_MESSAGES, false))),
+      !deletedMessages.has(this) &&
+      (!this.guild ||
+        (channel?.viewable && channel?.permissionsFor(this.client.user)?.has(Permissions.FLAGS.PIN_MESSAGES, false))),
     );
   }
 
@@ -709,13 +749,14 @@ class Message extends Base {
     const { channel } = this;
     return Boolean(
       channel?.type === 'GUILD_NEWS' &&
-        !this.flags.has(MessageFlags.FLAGS.CROSSPOSTED) &&
-        this.reference?.type !== 'FORWARD' &&
-        this.type === 'DEFAULT' &&
-        !this.poll &&
-        channel.viewable &&
-        channel.permissionsFor(this.client.user)?.has(bitfield, false) &&
-        !deletedMessages.has(this),
+      this.guild?.features.includes('NEWS') &&
+      !this.flags.has(MessageFlags.FLAGS.CROSSPOSTED) &&
+      this.reference?.type !== 'FORWARD' &&
+      this.type === 'DEFAULT' &&
+      !this.poll &&
+      channel.viewable &&
+      channel.permissionsFor(this.client.user)?.has(bitfield, false) &&
+      !deletedMessages.has(this),
     );
   }
 
@@ -1134,11 +1175,11 @@ class Message extends Base {
       selectMenu = this.components[menu]?.components[0];
     } else if (typeof menu == 'string') {
       selectMenu = this.components
-        .flatMap(row => row.components)
+        .flatMap(BaseMessageComponent.extractInteractiveComponents)
         .find(
           b =>
             ['STRING_SELECT', 'USER_SELECT', 'ROLE_SELECT', 'MENTIONABLE_SELECT', 'CHANNEL_SELECT'].includes(b.type) &&
-            b.customId == menu &&
+            (b.customId ?? b.custom_id) == menu &&
             !b.disabled,
         );
     }

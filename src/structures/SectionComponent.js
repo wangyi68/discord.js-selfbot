@@ -11,26 +11,27 @@ class SectionComponent extends BaseMessageComponent {
 
   /**
    * @param {SectionComponent | APISectionComponent} [data={}] The data
+   * @param {Client} [client] The client constructing this component, if provided
    */
-  constructor(data = {}) {
+  constructor(data = {}, client = null) {
     super({ type: 'SECTION' });
 
-    this.setup(data);
+    this.setup(data, client);
   }
 
-  setup(data) {
+  setup(data, client = null) {
     super.setup(data);
     /**
      * One to three text components
      * @type {TextDisplayComponent[]}
      */
-    this.components = data.components?.map(c => BaseMessageComponent.create(c)) ?? [];
+    this.components = data.components?.map(c => BaseMessageComponent.create(c, client)).filter(Boolean) ?? [];
 
     /**
      * A thumbnail or a button component, with a future possibility of adding more compatible components
-     * @type {ThumbnailComponent|MessageButton}
+     * @type {?(ThumbnailComponent|MessageButton)}
      */
-    this.accessory = BaseMessageComponent.create(data.accessory) ?? null;
+    this.accessory = data.accessory ? (BaseMessageComponent.create(data.accessory, client) ?? null) : null;
   }
 
   /**
@@ -39,8 +40,8 @@ class SectionComponent extends BaseMessageComponent {
   toJSON() {
     return {
       type: MessageComponentTypes[this.type],
-      components: this.components.map(c => c.toJSON()),
-      accessory: this.accessory.toJSON(),
+      components: this.components.filter(Boolean).map(c => c.toJSON()),
+      accessory: this.accessory?.toJSON() ?? null,
     };
   }
 }

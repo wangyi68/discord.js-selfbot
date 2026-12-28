@@ -115,7 +115,31 @@ class RequestHandler {
     }
   }
 
-  async execute(request, captchaKey, captchaToken) {
+  async _resolveMFAPayload(mfaData) {
+    const mfaMethods = mfaData?.methods;
+    if (!Array.isArray(mfaMethods) || !mfaData?.ticket) return null;
+    if (mfaMethods.find(o => o.type === 'totp') && typeof this.manager.client.options.TOTPKey === 'string') {
+      return {
+        mfa_type: 'totp',
+        data: this.manager.client.authenticator.generate(this.manager.client.options.TOTPKey),
+      };
+    }
+    if (mfaMethods.find(o => o.type === 'password') && typeof this.manager.client.options.password === 'string') {
+      return {
+        mfa_type: 'password',
+        data: this.manager.client.options.password,
+      };
+    }
+    if (typeof this.manager.client.options.mfaHandler === 'function') {
+      const handled = await this.manager.client.options.mfaHandler(mfaData);
+      if (handled && typeof handled.mfa_type === 'string' && typeof handled.data === 'string') {
+        return { mfa_type: handled.mfa_type, data: handled.data };
+      }
+    }
+    return null;
+  }
+
+  async execute(request, captchaKey, captchaToken, captchaSessionId) {
     /*
      * After calculations have been done, pre-emptively stop further requests
      * Potentially loop until this task can run if e.g. the global rate limit is hit twice
@@ -206,7 +230,7 @@ class RequestHandler {
     // Perform the request
     let res;
     try {
-      res = await request.make(captchaKey, captchaToken);
+      res = await request.make(captchaKey, captchaToken, captchaSessionId);
     } catch (error) {
       // Retry the specified number of times for request abortions
       if (request.retries === this.manager.client.options.retryLimit) {
@@ -360,30 +384,32 @@ class RequestHandler {
           data?.captcha_service &&
           typeof this.manager.client.options.captchaSolver == 'function' &&
           request.retries < this.manager.client.options.captchaRetryLimit &&
-          captchaMessage.some(s => data.captcha_key[0].includes(s))
+          captchaMessage.some(s => data.captcha_key?.[0]?.includes(s))
         ) {
           // Retry the request after a captcha is solved
           this.manager.client.emit(
             DEBUG,
-            `[Request Handler] Hit a captcha while executing a request (${data.captcha_key.join(', ')})
-    Method  : ${request.method}
-    Path    : ${request.path}
-    Route   : ${request.route}
-    Sitekey : ${data.captcha_sitekey}
-    rqToken : ${data.captcha_rqtoken}`,
+            `[Request Handler] Hit a captcha while executing a request (${data.captcha_key?.join(', ')})
+    Method    : ${request.method}
+    Path      : ${request.path}
+    Route     : ${request.route}
+    Sitekey   : ${data.captcha_sitekey}
+    rqToken   : ${data.captcha_rqtoken}
+    SessionId : ${data.captcha_session_id}`,
           );
           const captcha = await this.manager.client.options.captchaSolver(data, request.fullUserAgent);
           this.manager.client.emit(
             DEBUG,
             `[Request Handler] Captcha details:
-    Method  : ${request.method}
-    Path    : ${request.path}
-    Route   : ${request.route}
-    Key     : ${captcha ? `${captcha.slice(0, 120)}...` : '[Captcha not solved]'}
-    rqToken : ${data.captcha_rqtoken}`,
+    Method    : ${request.method}
+    Path      : ${request.path}
+    Route     : ${request.route}
+    Key       : ${captcha ? `${captcha.slice(0, 120)}...` : '[Captcha not solved]'}
+    rqToken   : ${data.captcha_rqtoken}
+    SessionId : ${data.captcha_session_id}`,
           );
           request.retries++;
-          return this.execute(request, captcha, data.captcha_rqtoken);
+          return this.execute(request, captcha, data.captcha_rqtoken, data.captcha_session_id);
         }
         // Two factor handling
         if (data?.code && data.code == 60003 && request.options.auth !== false && request.retries < 1) {
@@ -402,27 +428,21 @@ class RequestHandler {
            *     };
            * };
            */
-          if (
-            data.mfa.methods.find(o => o.type === 'totp') &&
-            typeof this.manager.client.options.TOTPKey === 'string'
-          ) {
-            // Get mfa code
-            const otp = this.manager.client.authenticator.generate(this.manager.client.options.TOTPKey);
+          const mfaPayload = await this._resolveMFAPayload(data.mfa);
+          if (mfaPayload) {
             this.manager.client.emit(
               DEBUG,
               `[Request Handler] ${data.message}
     Method  : ${request.method}
     Path    : ${request.path}
     Route   : ${request.route}
-    mfaCode : ${otp}`,
+    mfaType : ${mfaPayload.mfa_type}`,
             );
-            // Get ticket
-            const mfaData = data.mfa;
             const mfaPost = await this.manager.client.api.mfa.finish.post({
               data: {
-                ticket: mfaData.ticket,
-                data: otp,
-                mfa_type: 'totp',
+                ticket: data.mfa.ticket,
+                data: mfaPayload.data,
+                mfa_type: mfaPayload.mfa_type,
               },
             });
             request.options.mfaToken = mfaPost.token;

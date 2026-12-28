@@ -200,7 +200,10 @@ class MessageAttachment {
    * @readonly
    */
   get spoiler() {
-    return Util.basename(this.url ?? this.name).startsWith('SPOILER_');
+    const filename = this.url ?? this.name;
+    return Boolean(
+      this.flags?.has(AttachmentFlags.FLAGS.IS_SPOILER) || (filename && Util.basename(filename).startsWith('SPOILER_')),
+    );
   }
 
   toJSON() {

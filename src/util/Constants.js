@@ -9,7 +9,7 @@ const { Error, RangeError, TypeError } = require('../errors');
 exports.MaxBulkDeletableMessageAge = 1_209_600_000;
 
 exports.UserAgent =
-  'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) discord/1.0.9210 Chrome/134.0.6998.205 Electron/35.3.0 Safari/537.36';
+  'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) discord/1.0.9275 Chrome/148.0.7778.280 Electron/42.11.18 Safari/537.36';
 
 /**
  * Chrome TLS ciphers
@@ -39,9 +39,18 @@ exports.ciphers = [
  * The types of WebSocket error codes:
  * * 1000: WS_CLOSE_REQUESTED
  * * 1011: INTERNAL_ERROR
+ * * 4000: UNKNOWN_ERROR
+ * * 4001: UNKNOWN_OPCODE
+ * * 4002: DECODE_ERROR
+ * * 4003: NOT_AUTHENTICATED
  * * 4004: TOKEN_INVALID
+ * * 4005: ALREADY_AUTHENTICATED
+ * * 4007: INVALID_SEQ
+ * * 4008: RATE_LIMITED
+ * * 4009: SESSION_TIMED_OUT
  * * 4010: SHARDING_INVALID
  * * 4011: SHARDING_REQUIRED
+ * * 4012: INVALID_API_VERSION
  * * 4013: INVALID_INTENTS
  * * 4014: DISALLOWED_INTENTS
  * @typedef {Object<number, string>} WSCodes
@@ -49,14 +58,62 @@ exports.ciphers = [
 exports.WSCodes = {
   1000: 'WS_CLOSE_REQUESTED',
   1011: 'INTERNAL_ERROR',
+  4000: 'UNKNOWN_ERROR',
+  4001: 'UNKNOWN_OPCODE',
+  4002: 'DECODE_ERROR',
+  4003: 'NOT_AUTHENTICATED',
   4004: 'TOKEN_INVALID',
+  4005: 'ALREADY_AUTHENTICATED',
+  4007: 'INVALID_SEQ',
+  4008: 'RATE_LIMITED',
+  4009: 'SESSION_TIMED_OUT',
   4010: 'SHARDING_INVALID',
   4011: 'SHARDING_REQUIRED',
+  4012: 'INVALID_API_VERSION',
   4013: 'INVALID_INTENTS',
   4014: 'DISALLOWED_INTENTS',
 };
 
-const AllowedImageFormats = ['webp', 'png', 'jpg', 'jpeg', 'gif'];
+/**
+ * The types of Voice WebSocket close codes:
+ * * 4001: UNKNOWN_OPCODE
+ * * 4002: FAILED_TO_DECODE_PAYLOAD
+ * * 4003: NOT_AUTHENTICATED
+ * * 4004: AUTHENTICATION_FAILED
+ * * 4005: ALREADY_AUTHENTICATED
+ * * 4006: SESSION_NO_LONGER_VALID
+ * * 4009: SESSION_TIMEOUT
+ * * 4011: SERVER_NOT_FOUND
+ * * 4012: UNKNOWN_PROTOCOL
+ * * 4014: DISCONNECTED
+ * * 4015: VOICE_SERVER_CRASHED
+ * * 4016: UNKNOWN_ENCRYPTION_MODE
+ * * 4017: E2EE_REQUIRED
+ * * 4020: BAD_REQUEST
+ * * 4021: RATE_LIMITED
+ * * 4022: CALL_TERMINATED
+ * @typedef {Object<number, string>} VoiceCloseCodes
+ */
+exports.VoiceCloseCodes = {
+  4001: 'UNKNOWN_OPCODE',
+  4002: 'FAILED_TO_DECODE_PAYLOAD',
+  4003: 'NOT_AUTHENTICATED',
+  4004: 'AUTHENTICATION_FAILED',
+  4005: 'ALREADY_AUTHENTICATED',
+  4006: 'SESSION_NO_LONGER_VALID',
+  4009: 'SESSION_TIMEOUT',
+  4011: 'SERVER_NOT_FOUND',
+  4012: 'UNKNOWN_PROTOCOL',
+  4014: 'DISCONNECTED',
+  4015: 'VOICE_SERVER_CRASHED',
+  4016: 'UNKNOWN_ENCRYPTION_MODE',
+  4017: 'E2EE_REQUIRED',
+  4020: 'BAD_REQUEST',
+  4021: 'RATE_LIMITED',
+  4022: 'CALL_TERMINATED',
+};
+
+const AllowedImageFormats = ['webp', 'png', 'jpg', 'jpeg', 'gif', 'avif'];
 
 const AllowedImageSizes = [16, 32, 56, 64, 96, 128, 256, 300, 512, 600, 1024, 2048, 4096];
 
@@ -76,7 +133,7 @@ function makeImageUrl(root, { format = 'webp', size } = {}) {
 /**
  * Options for static Image URLs.
  * @typedef {Object} StaticImageURLOptions
- * @property {string} [format='webp'] One of `webp`, `png`, `jpg`, `jpeg`.
+ * @property {string} [format='webp'] One of `webp`, `png`, `jpg`, `jpeg`, `avif`.
  * @property {number} [size] One of `16`, `32`, `56`, `64`, `96`, `128`, `256`, `300`, `512`, `600`, `1024`, `2048`,
  * `4096`
  */
@@ -221,6 +278,10 @@ exports.VoiceStatus = {
  * * SEARCH_RECENT_MEMBERS: 35 => ~ Opcode 8 (Member Safety)
  * * REQUEST_CHANNEL_STATUSES: 36 => Request Voice Channel status.
  * * GUILD_SUBSCRIPTIONS_BULK: 37 => ~ Opcode 14
+ * * GUILD_CHANNELS_RESYNC: 38
+ * * REQUEST_CHANNEL_MEMBER_COUNT: 39
+ * * QOS_HEARTBEAT: 40
+ * * UPDATE_TIME_SPENT_SESSION_ID: 41
  * @typedef {Object<string, number>} Opcodes
  */
 exports.Opcodes = {
@@ -261,11 +322,14 @@ exports.Opcodes = {
   SEARCH_RECENT_MEMBERS: 35, // Payload: { guild_id: string, query: string, continuation_token?: Snowflake }
   REQUEST_CHANNEL_STATUSES: 36, // Payload: { guild_id: string } | Response: CHANNEL_STATUSES | { guild_id, channels: { status, id }[] }
   GUILD_SUBSCRIPTIONS_BULK: 37, // Payload: { subscriptions: Object<guild_id, { Payload_op14 - guild_id }> } | Response: Opcode 14
-  // Updated: 23/1/2024
+  GUILD_CHANNELS_RESYNC: 38,
+  REQUEST_CHANNEL_MEMBER_COUNT: 39,
+  QOS_HEARTBEAT: 40,
+  UPDATE_TIME_SPENT_SESSION_ID: 41,
 };
 
 /**
- * @typedef {Opject<string, number>} VoiceOpcodes
+ * @typedef {Object<string, number>} VoiceOpcodes
  */
 exports.VoiceOpcodes = {
   IDENTIFY: 0,
@@ -278,12 +342,26 @@ exports.VoiceOpcodes = {
   RESUME: 7,
   HELLO: 8,
   RESUMED: 9,
+  CLIENTS_CONNECT: 11,
   SOURCES: 12,
   CLIENT_DISCONNECT: 13,
   SESSION_UPDATE: 14,
   MEDIA_SINK_WANTS: 15,
   VOICE_BACKEND_VERSION: 16,
   CHANNEL_OPTIONS_UPDATE: 17,
+  FLAGS: 18,
+  PLATFORM: 20,
+  DAVE_PREPARE_TRANSITION: 21,
+  DAVE_EXECUTE_TRANSITION: 22,
+  DAVE_TRANSITION_READY: 23,
+  DAVE_PREPARE_EPOCH: 24,
+  DAVE_MLS_EXTERNAL_SENDER: 25,
+  DAVE_MLS_KEY_PACKAGE: 26,
+  DAVE_MLS_PROPOSALS: 27,
+  DAVE_MLS_COMMIT_WELCOME: 28,
+  DAVE_MLS_ANNOUNCE_COMMIT_TRANSITION: 29,
+  DAVE_MLS_WELCOME: 30,
+  DAVE_MLS_INVALID_COMMIT_WELCOME: 31,
 };
 
 /**
@@ -1272,10 +1350,15 @@ exports.APIErrors = {
   UNKNOWN_GUILD_WELCOME_SCREEN: 10069,
   UNKNOWN_GUILD_SCHEDULED_EVENT: 10070,
   UNKNOWN_GUILD_SCHEDULED_EVENT_USER: 10071,
+  UNKNOWN_TAG: 10087,
+  UNKNOWN_SOUND: 10097,
+  UNKNOWN_INVITE_TARGET_USERS_JOB: 10124,
+  UNKNOWN_INVITE_TARGET_USERS: 10129,
   BOT_PROHIBITED_ENDPOINT: 20001,
   BOT_ONLY_ENDPOINT: 20002,
   CANNOT_SEND_EXPLICIT_CONTENT: 20009,
   NOT_AUTHORIZED: 20012,
+  PREMIUM_SUBSCRIPTION_REQUIRED: 20015,
   SLOWMODE_RATE_LIMIT: 20016,
   ACCOUNT_OWNER_ONLY: 20018,
   ANNOUNCEMENT_EDIT_LIMIT_EXCEEDED: 20022,
@@ -1305,15 +1388,27 @@ exports.APIErrors = {
   MAXIMUM_NUMBER_OF_STICKERS_REACHED: 30039,
   MAXIMUM_PRUNE_REQUESTS: 30040,
   MAXIMUM_GUILD_WIDGET_SETTINGS_UPDATE: 30042,
+  MAXIMUM_SOUNDBOARD_SOUNDS: 30045,
+  MAXIMUM_EDITS_TO_OLD_MESSAGES: 30046,
+  MAXIMUM_PINNED_THREADS: 30047,
+  MAXIMUM_FORUM_TAGS: 30048,
+  BITRATE_TOO_HIGH: 30052,
   MAXIMUM_NUMBER_OF_PREMIUM_EMOJIS: 30056,
+  MAXIMUM_WEBHOOKS_PER_GUILD: 30058,
+  MAXIMUM_CHANNEL_OVERWRITES: 30060,
+  CHANNELS_TOO_LARGE: 30061,
+  MAXIMUM_TARGET_USERS_FOR_GUILD: 30084,
   UNAUTHORIZED: 40001,
   ACCOUNT_VERIFICATION_REQUIRED: 40002,
   DIRECT_MESSAGES_TOO_FAST: 40003,
   REQUEST_ENTITY_TOO_LARGE: 40005,
   FEATURE_TEMPORARILY_DISABLED: 40006,
   USER_BANNED: 40007,
+  ONLY_ONE_CHANNEL_PARENT_MODIFIED_AT_A_TIME: 40009,
   TARGET_USER_NOT_CONNECTED_TO_VOICE: 40032,
   ALREADY_CROSSPOSTED: 40033,
+  TARGET_USERS_ALREADY_PROCESSING: 40114,
+  TARGET_USERS_FILE_NOT_PROCESSED: 40115,
   MISSING_ACCESS: 50001,
   INVALID_ACCOUNT_TYPE: 50002,
   CANNOT_EXECUTE_ON_DM: 50003,
@@ -1364,7 +1459,10 @@ exports.APIErrors = {
   VOICE_MESSAGES_MUST_HAVE_A_SINGLE_AUDIO_ATTACHMENT: 50160,
   VOICE_MESSAGES_MUST_HAVE_SUPPORTING_METADATA: 50161,
   VOICE_MESSAGES_CANNOT_BE_EDITED: 50162,
+  CANNOT_SEND_VOICE_EFFECT: 50167,
   YOU_CANNOT_SEND_VOICE_MESSAGES_IN_THIS_CHANNEL: 50173,
+  INVITE_IS_EXPIRED: 50270,
+  CANNOT_SEND_MESSAGES_NO_MUTUAL_GUILDS: 50278,
   TWO_FACTOR_REQUIRED: 60003,
   NO_USERS_WITH_DISCORDTAG_EXIST: 80004,
   REACTION_BLOCKED: 90001,
@@ -1375,6 +1473,9 @@ exports.APIErrors = {
   THREAD_LOCKED: 160005,
   MAXIMUM_ACTIVE_THREADS: 160006,
   MAXIMUM_ACTIVE_ANNOUNCEMENT_THREADS: 160007,
+  CANNOT_REFERENCE_WITHOUT_READ_MESSAGE_HISTORY: 160009,
+  NSFW_CHANNEL_MESSAGE_REFERENCE_NOT_ALLOWED: 160010,
+  CANNOT_FORWARD_MESSAGE_WITH_UNREADABLE_CONTENT: 160014,
   INVALID_JSON_FOR_UPLOADED_LOTTIE_FILE: 170001,
   UPLOADED_LOTTIES_CANNOT_CONTAIN_RASTERIZED_IMAGES: 170002,
   STICKER_MAXIMUM_FRAMERATE_EXCEEDED: 170003,
@@ -1384,6 +1485,14 @@ exports.APIErrors = {
   STICKER_ANIMATION_DURATION_EXCEEDS_MAXIMUM_OF_5_SECONDS: 170007,
   CANNOT_UPDATE_A_FINISHED_EVENT: 180000,
   FAILED_TO_CREATE_STAGE_NEEDED_FOR_STAGE_EVENT: 180002,
+  ACCESS_TO_JOINING_NEW_SERVERS_LIMITED: 340015,
+  ACCESS_TO_FILE_UPLOADS_LIMITED: 400001,
+  POLL_VOTING_BLOCKED: 520000,
+  POLL_EXPIRED: 520001,
+  INVALID_CHANNEL_TYPE_FOR_POLL_CREATION: 520002,
+  CANNOT_EDIT_POLL_MESSAGE: 520003,
+  CANNOT_USE_EMOJI_INCLUDED_WITH_POLL: 520004,
+  CANNOT_EXPIRE_NON_POLL_MESSAGE: 520006,
 };
 
 /**
@@ -1499,17 +1608,17 @@ exports.ApplicationCommandPermissionTypes = createEnum([null, 'ROLE', 'USER']);
  * guilds to configure role requirements based on metadata values stored by the bot.
  * Bots specify a metadata value for each user and guilds specify
  * the required guild's configured value within the guild role settings.
- * All available channel types:
+ * All available metadata types:
  * * INTEGER_LESS_THAN_OR_EQUAL
  * * INTEGER_GREATER_THAN_OR_EQUAL
  * * INTEGER_EQUAL
  * * INTEGER_NOT_EQUAL
- * * DATATIME_LESS_THAN_OR_EQUAL
- * * DATATIME_GREATER_THAN_OR_EQUAL
+ * * DATETIME_LESS_THAN_OR_EQUAL
+ * * DATETIME_GREATER_THAN_OR_EQUAL
  * * BOOLEAN_EQUAL
  * * BOOLEAN_NOT_EQUAL
  * @typedef {string} ApplicationRoleConnectionMetadataType
- * @see{@link https://discord.com/developers/docs/resources/application-role-connection-metadata#application-role-connection-metadata-object-application-role-connection-metadata-type}
+ * @see {@link https://discord.com/developers/docs/resources/application-role-connection-metadata#application-role-connection-metadata-object-application-role-connection-metadata-type}
  */
 exports.ApplicationRoleConnectionMetadataTypes = createEnum([
   null,
@@ -1517,11 +1626,13 @@ exports.ApplicationRoleConnectionMetadataTypes = createEnum([
   'INTEGER_GREATER_THAN_OR_EQUAL',
   'INTEGER_EQUAL',
   'INTEGER_NOT_EQUAL',
-  'DATATIME_LESS_THAN_OR_EQUAL',
-  'DATATIME_GREATER_THAN_OR_EQUAL',
+  'DATETIME_LESS_THAN_OR_EQUAL',
+  'DATETIME_GREATER_THAN_OR_EQUAL',
   'BOOLEAN_EQUAL',
   'BOOLEAN_NOT_EQUAL',
 ]);
+exports.ApplicationRoleConnectionMetadataTypes.DATATIME_LESS_THAN_OR_EQUAL = 5;
+exports.ApplicationRoleConnectionMetadataTypes.DATATIME_GREATER_THAN_OR_EQUAL = 6;
 
 /**
  * The type of an {@link AutoModerationRuleTriggerTypes} object:
@@ -1529,17 +1640,25 @@ exports.ApplicationRoleConnectionMetadataTypes = createEnum([
  * * SPAM
  * * KEYWORD_PRESET
  * * MENTION_SPAM
+ * * MEMBER_PROFILE
  * @typedef {string} AutoModerationRuleTriggerType
  * @see {@link https://discord.com/developers/docs/resources/auto-moderation#auto-moderation-rule-object-trigger-types}
  */
-exports.AutoModerationRuleTriggerTypes = createEnum([null, 'KEYWORD', null, 'SPAM', 'KEYWORD_PRESET', 'MENTION_SPAM']);
+exports.AutoModerationRuleTriggerTypes = createEnum([
+  null,
+  'KEYWORD',
+  null,
+  'SPAM',
+  'KEYWORD_PRESET',
+  'MENTION_SPAM',
+  'MEMBER_PROFILE',
+]);
 
 /**
  * The type of an {@link AutoModerationRuleKeywordPresetTypes} object:
- * * KEYWORD
- * * SPAM
- * * KEYWORD_PRESET
- * * MENTION_SPAM
+ * * PROFANITY
+ * * SEXUAL_CONTENT
+ * * SLURS
  * @typedef {string} AutoModerationRuleKeywordPresetType
  * @see {@link https://discord.com/developers/docs/resources/auto-moderation#auto-moderation-rule-object-keyword-preset-types}
  */
@@ -1549,19 +1668,27 @@ exports.AutoModerationRuleKeywordPresetTypes = createEnum([null, 'PROFANITY', 'S
  * * BLOCK_MESSAGE
  * * SEND_ALERT_MESSAGE
  * * TIMEOUT
+ * * BLOCK_MEMBER_INTERACTION
  * @typedef {string} AutoModerationActionType
  * @see {@link https://discord.com/developers/docs/resources/auto-moderation#auto-moderation-action-object-action-types}
  */
-exports.AutoModerationActionTypes = createEnum([null, 'BLOCK_MESSAGE', 'SEND_ALERT_MESSAGE', 'TIMEOUT']);
+exports.AutoModerationActionTypes = createEnum([
+  null,
+  'BLOCK_MESSAGE',
+  'SEND_ALERT_MESSAGE',
+  'TIMEOUT',
+  'BLOCK_MEMBER_INTERACTION',
+]);
 
 /**
  * The type of an {@link AutoModerationRuleEventTypes} object:
  * * MESSAGE_SEND
+ * * MEMBER_UPDATE
  * @typedef {string} AutoModerationRuleEventType
  * @see {@link https://discord.com/developers/docs/resources/auto-moderation#auto-moderation-rule-object-event-types}
  */
 
-exports.AutoModerationRuleEventTypes = createEnum([null, 'MESSAGE_SEND']);
+exports.AutoModerationRuleEventTypes = createEnum([null, 'MESSAGE_SEND', 'MEMBER_UPDATE']);
 /**
  * The type of an {@link Interaction} object:
  * * PING
@@ -1616,6 +1743,23 @@ exports.InteractionResponseTypes = createEnum([
  * * ROLE_SELECT
  * * MENTIONABLE_SELECT
  * * CHANNEL_SELECT
+ * * SECTION
+ * * TEXT_DISPLAY
+ * * THUMBNAIL
+ * * MEDIA_GALLERY
+ * * FILE
+ * * SEPARATOR
+ * * CONTENT_INVENTORY_ENTRY
+ * * CONTAINER
+ * * LABEL
+ * * FILE_UPLOAD
+ * * RADIO_GROUP
+ * * CHECKBOX_GROUP
+ * * CHECKBOX
+ * * COLLAPSIBLE
+ * * OVERFLOW_MENU
+ * * MENU_ACTION_ITEM
+ * * COLOR_PICKER
  * @typedef {string} MessageComponentType
  * @see {@link https://discord.com/developers/docs/interactions/message-components#component-object-component-types}
  */
@@ -1636,13 +1780,24 @@ exports.MessageComponentTypes = createEnum([
   'FILE',
   'SEPARATOR',
   null,
-  null,
+  'CONTENT_INVENTORY_ENTRY',
   'CONTAINER',
+  'LABEL',
+  'FILE_UPLOAD',
+  null,
+  'RADIO_GROUP',
+  'CHECKBOX_GROUP',
+  'CHECKBOX',
+  'COLLAPSIBLE',
+  'OVERFLOW_MENU',
+  'MENU_ACTION_ITEM',
+  null,
+  'COLOR_PICKER',
 ]);
 
 /**
  * The types of components that are select menus. The available types are:
- * * STRING_MENU
+ * * STRING_SELECT
  * * USER_SELECT
  * * ROLE_SELECT
  * * MENTIONABLE_SELECT
@@ -1652,13 +1807,14 @@ exports.MessageComponentTypes = createEnum([
  */
 exports.SelectMenuComponentTypes = createEnum([
   ...new Array(3).fill(null),
-  'STRING_MENU',
+  'STRING_SELECT',
   null,
   'USER_SELECT',
   'ROLE_SELECT',
   'MENTIONABLE_SELECT',
   'CHANNEL_SELECT',
 ]);
+exports.SelectMenuComponentTypes.STRING_MENU = 3;
 
 /**
  * The style of a message button
@@ -1667,10 +1823,52 @@ exports.SelectMenuComponentTypes = createEnum([
  * * SUCCESS
  * * DANGER
  * * LINK
+ * * PREMIUM
  * @typedef {string} MessageButtonStyle
  * @see {@link https://discord.com/developers/docs/interactions/message-components#button-object-button-styles}
  */
-exports.MessageButtonStyles = createEnum([null, 'PRIMARY', 'SECONDARY', 'SUCCESS', 'DANGER', 'LINK']);
+exports.MessageButtonStyles = createEnum([null, 'PRIMARY', 'SECONDARY', 'SUCCESS', 'DANGER', 'LINK', 'PREMIUM']);
+
+/**
+ * The size of a thumbnail component:
+ * * LARGE_RESPONSIVE
+ * * LARGE
+ * * MEDIUM_RESPONSIVE
+ * * MEDIUM
+ * * SMALL
+ * @typedef {string} ThumbnailSize
+ */
+exports.ThumbnailSizes = createEnum(['LARGE_RESPONSIVE', 'LARGE', 'MEDIUM_RESPONSIVE', 'MEDIUM', 'SMALL']);
+
+/**
+ * The style of a menu action item component:
+ * * DEFAULT
+ * * DANGER
+ * * LINK
+ * @typedef {string} MenuActionItemStyle
+ */
+exports.MenuActionItemStyles = createEnum([null, 'DEFAULT', 'DANGER', 'LINK']);
+
+/**
+ * The base theme type for shared client themes:
+ * * UNSET
+ * * DARK
+ * * LIGHT
+ * * DARKER
+ * * MIDNIGHT
+ * @typedef {string} BaseThemeType
+ */
+exports.BaseThemeTypes = createEnum(['UNSET', 'DARK', 'LIGHT', 'DARKER', 'MIDNIGHT']);
+
+/**
+ * The status of an invite target users job:
+ * * UNSPECIFIED
+ * * PROCESSING
+ * * COMPLETED
+ * * FAILED
+ * @typedef {string} InviteTargetUsersJobStatus
+ */
+exports.InviteTargetUsersJobStatuses = createEnum(['UNSPECIFIED', 'PROCESSING', 'COMPLETED', 'FAILED']);
 
 /**
  * The required MFA level for a guild
@@ -1777,7 +1975,7 @@ exports.ReactionTypes = createEnum(['NORMAL', 'BURST']);
  * @typedef {string} SortOrderType
  * @see {@link https://discord.com/developers/docs/resources/channel/#channel-object-sort-order-types}
  */
-exports.SortOrderTypes = createEnum([null, 'LATEST_ACTIVITY', 'CREATION_DATE']);
+exports.SortOrderTypes = createEnum(['LATEST_ACTIVITY', 'CREATION_DATE']);
 
 /**
  * The default forum layout to set on the {@link ForumChannel}
@@ -1821,6 +2019,76 @@ exports.RelationshipTypes = createEnum([
 
 exports.SeparatorSpacingSizes = createEnum([null, 'SMALL', 'LARGE']);
 
+/**
+ * The task types available for Discord Quests.
+ * @typedef {Object} QuestTaskTypes
+ * @property {string} WATCH_VIDEO Watch a video on desktop/web
+ * @property {string} WATCH_VIDEO_ON_MOBILE Watch a video on mobile
+ * @property {string} PLAY_ON_DESKTOP Play a game on desktop
+ * @property {string} PLAY_ON_DESKTOP_V2 Play a game on desktop (v2)
+ * @property {string} PLAY_ON_XBOX Play a game on Xbox
+ * @property {string} PLAY_ON_PLAYSTATION Play a game on PlayStation
+ * @property {string} STREAM_ON_DESKTOP Stream a game on desktop
+ * @property {string} PLAY_ACTIVITY Play an activity
+ * @property {string} ACHIEVEMENT_IN_ACTIVITY Complete an achievement in an activity
+ * @property {string} ACHIEVEMENT_IN_GAME Complete an achievement in a game
+ */
+exports.QuestTaskTypes = {
+  WATCH_VIDEO: 'WATCH_VIDEO',
+  WATCH_VIDEO_ON_MOBILE: 'WATCH_VIDEO_ON_MOBILE',
+  PLAY_ON_DESKTOP: 'PLAY_ON_DESKTOP',
+  PLAY_ON_DESKTOP_V2: 'PLAY_ON_DESKTOP_V2',
+  PLAY_ON_XBOX: 'PLAY_ON_XBOX',
+  PLAY_ON_PLAYSTATION: 'PLAY_ON_PLAYSTATION',
+  STREAM_ON_DESKTOP: 'STREAM_ON_DESKTOP',
+  PLAY_ACTIVITY: 'PLAY_ACTIVITY',
+  ACHIEVEMENT_IN_ACTIVITY: 'ACHIEVEMENT_IN_ACTIVITY',
+  ACHIEVEMENT_IN_GAME: 'ACHIEVEMENT_IN_GAME',
+};
+
+/**
+ * The content location types used when enrolling in or claiming Discord Quests.
+ * @typedef {Object} QuestContentTypes
+ * @property {number} QUEST_HOME_DESKTOP Desktop Quest Home (11)
+ * @property {number} QUEST_HOME_MOBILE Mobile Quest Home (12)
+ */
+exports.QuestContentTypes = {
+  QUEST_HOME_DESKTOP: 11,
+  QUEST_HOME_MOBILE: 12,
+};
+
+/**
+ * Default configuration constants for the Discord Social SDK OAuth2 RPC client.
+ * @typedef {Object} SDKDefaults
+ * @property {string} API_BASE Base URL for the Social SDK REST API (`https://gaming-sdk.com/api`)
+ * @property {string} GATEWAY_URL Base URL for the Social SDK Gateway (`wss://gateway.gaming-sdk.com`)
+ * @property {number} GATEWAY_VERSION Gateway protocol version (`9`)
+ * @property {string} USER_AGENT Default embedded User-Agent header
+ * @property {Object} SUPER_PROPERTIES Default embedded super properties object
+ * @property {string[]} SCOPES Default OAuth2 scopes (`['openid', 'sdk.social_layer_presence']`)
+ * @property {number} HELLO_TIMEOUT_MS Default timeout waiting for HELLO opcode (20000ms)
+ */
+exports.SDKDefaults = Object.freeze({
+  API_BASE: 'https://gaming-sdk.com/api',
+  GATEWAY_URL: 'wss://gateway.gaming-sdk.com',
+  GATEWAY_VERSION: 9,
+  USER_AGENT: 'Discord Embedded/1.9.15780',
+  SUPER_PROPERTIES: Object.freeze({
+    browser: 'Discord Embedded',
+    browser_user_agent: 'Discord Embedded/1.9.15780',
+    browser_version: '1.9.15780',
+    client_build_number: 15780,
+    client_version: '1.9.15780',
+    design_id: 0,
+    device: 'console',
+    native_build_number: 15780,
+    os: 'Android',
+    release_channel: 'unknown',
+  }),
+  SCOPES: Object.freeze(['openid', 'sdk.social_layer_presence']),
+  HELLO_TIMEOUT_MS: 20_000,
+});
+
 exports._cleanupSymbol = Symbol('djsCleanup');
 
 function keyMirror(arr) {
@@ -1859,6 +2127,7 @@ function createEnum(keys) {
  * The internally pre-defined wordsetswhich will be searched for in content
  * @property {Object<AutoModerationRuleTriggerType, number>} AutoModerationRuleTriggerTypes Characterizes the type
  * of content which can trigger the rule.
+ * @property {Object<BaseThemeType, number>} BaseThemeTypes The base theme type for shared client themes.
  * @property {Object<ChannelType, number>} ChannelTypes All available channel types.
  * @property {ClientApplicationAssetTypes} ClientApplicationAssetTypes The types of an {@link ApplicationAsset} object.
  * @property {Object<Color, number>} Colors An object with regularly used colors.
@@ -1879,6 +2148,8 @@ function createEnum(keys) {
  * @property {Object<InteractionResponseType, number>} InteractionResponseTypes The type of an interaction response.
  * @property {Object<InteractionType, number>} InteractionTypes The type of an {@link Interaction} object.
  * @property {InviteScope[]} InviteScopes The scopes of an invite.
+ * @property {Object<InviteTargetUsersJobStatus, number>} InviteTargetUsersJobStatuses Statuses of an invite target users job.
+ * @property {Object<MenuActionItemStyle, number>} MenuActionItemStyles The style of a menu action item component.
  * @property {Object<RelationshipType, number>} RelationshipTypes Relationship Enums
  * @property {Object<SeparatorSpacingSize, number>} SeparatorSpacingSize Size of separator padding (Enums)
  * @property {Object<MembershipState, number>} MembershipStates The value set for a team members membership state.
@@ -1893,6 +2164,9 @@ function createEnum(keys) {
  * @property {Object<PartialType, PartialType>} PartialTypes The type of Structure allowed to be a partial.
  * @property {Object<PremiumTier, number>} PremiumTiers The premium tier (Server Boost level) of a guild.
  * @property {Object<PrivacyLevel, number>} PrivacyLevels Privacy level of a {@link StageInstance} object.
+ * @property {QuestContentTypes} QuestContentTypes The content location types for Discord Quests.
+ * @property {QuestTaskTypes} QuestTaskTypes The task types available for Discord Quests.
+ * @property {SDKDefaults} SDKDefaults Default configuration constants for the Discord Social SDK OAuth2 RPC client.
  * @property {ShardEvents} ShardEvents The type of events emitted by a Shard.
  * @property {Status} Status The available statuses of the client.
  * @property {Object<SelectMenuComponentType, number>} SelectMenuComponentTypes The type of any select menu.
@@ -1901,12 +2175,15 @@ function createEnum(keys) {
  * @property {SweeperKey[]} SweeperKeys The name of an item to be swept in Sweepers.
  * @property {SystemMessageType[]} SystemMessageTypes The types of messages that are `System`.
  * @property {Object<TextInputStyle, number>} TextInputStyles The style of a text input component.
+ * @property {Object<ThumbnailSize, number>} ThumbnailSizes The size of a thumbnail component.
  * @property {ThreadChannelTypes[]} ThreadChannelTypes The type of a {@link ThreadChannel} object.
  * @property {string} UserAgent The user agent used for requests.
  * @property {Object<VerificationLevel, number>} VerificationLevels
  * The value set for the verification levels for a guild.
  * @property {Object<VideoQualityMode, number>} VideoQualityModes
  * The camera video quality mode for a {@link VoiceChannel}.
+ * @property {VoiceCloseCodes} VoiceCloseCodes The types of Voice WebSocket close codes.
+ * @property {VoiceOpcodes} VoiceOpcodes The types of Opcodes sent to the Voice Gateway.
  * @property {Object<WebhookType, number>} WebhookTypes The value set for a webhooks type.
  * @property {WSCodes} WSCodes The types of WebSocket error codes.
  * @property {Object<WSEventType, WSEventType>} WSEvents The type of a WebSocket message event.

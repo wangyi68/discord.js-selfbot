@@ -57,6 +57,9 @@ const Intents = require('./Intents');
  * This is a 32-character Base32 string (excluding spaces), typically shown only once during your 2FA setup (QR code), or in the "Manual Entry" section.
  * The library automatically removes spaces and converts the secret to uppercase.
  * Example value: 'ftc3 uz6q 5lpw 2kew 4thr vtyp n2cu topn' or 'WSLIVE6EKYSRMVRBZLFGG2KVIVJMMQY5'
+ * @property {string} [password] Optional account password used to automatically satisfy `password` MFA challenges
+ * @property {Function} [mfaHandler] Optional async callback `(mfaData) => Promise<{ mfa_type: string, data: string } | null>`
+ * for custom MFA methods (e.g., `backup`, `sms`, `webauthn`, `password`, `totp`)
  * @property {number} [closeTimeout=5000] The amount of time in milliseconds to wait for the close frame to be received
  * from the WebSocket.
  * <info>Don't have this too high/low. It's best to have it between 2000-6000 ms.</info>
@@ -171,6 +174,8 @@ class Options extends null {
         throw err;
       },
       TOTPKey: null,
+      password: null,
+      mfaHandler: null,
       closeTimeout: 5_000,
       waitGuildTimeout: 15_000,
       shardCount: 1,
@@ -196,18 +201,18 @@ class Options extends null {
           os: 'Windows',
           browser: 'Discord Client',
           release_channel: 'stable',
-          client_version: '1.0.9210',
-          os_version: '10.0.19044',
+          client_version: '1.0.9275',
+          os_version: '10.0.26100',
           os_arch: 'x64',
           app_arch: 'x64',
           system_locale: 'en-US',
           has_client_mods: false,
           client_launch_id: randomUUID(),
           browser_user_agent: UserAgent,
-          browser_version: '35.3.0',
-          os_sdk_version: '19044',
-          client_build_number: 455964,
-          native_build_number: 69976,
+          browser_version: '42.11.18',
+          os_sdk_version: '26100',
+          client_build_number: 700817,
+          native_build_number: 101988,
           client_event_source: null,
           launch_signature: randomUUID(),
           client_heartbeat_session_id: randomUUID(),

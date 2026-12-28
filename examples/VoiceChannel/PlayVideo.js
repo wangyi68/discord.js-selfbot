@@ -22,6 +22,7 @@ Install:
   + sodium (best performance)
   + libsodium-wrappers
   + @stablelib/xchacha20poly1305
+- (Optional, for DAVE E2EE) @snazzah/davey
 - ffmpeg (install and add to your system environment)
 */
 

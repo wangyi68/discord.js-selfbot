@@ -134,6 +134,12 @@ class VoiceConnection extends EventEmitter {
     this.sockets = {};
 
     /**
+     * Active DAVE E2EE session for this voice connection, if initialized
+     * @type {?DaveSession}
+     */
+    this.daveSession = null;
+
+    /**
      * The voice receiver of this connection
      * @type {VoiceReceiver}
      */
@@ -193,6 +199,24 @@ class VoiceConnection extends EventEmitter {
    */
   get videoDispatcher() {
     return this.player.videoDispatcher;
+  }
+
+  /**
+   * The negotiated DAVE E2EE protocol version for this connection (`0` if disabled)
+   * @type {number}
+   * @readonly
+   */
+  get daveProtocolVersion() {
+    return this.daveSession?.protocolVersion ?? 0;
+  }
+
+  /**
+   * The current 30-digit DAVE voice privacy code for this connection, or `null` if unavailable
+   * @type {?string}
+   * @readonly
+   */
+  get voicePrivacyCode() {
+    return this.daveSession?.voicePrivacyCode ?? null;
   }
 
   /**
@@ -514,6 +538,11 @@ class VoiceConnection extends EventEmitter {
 
     if (udp) udp.removeAllListeners('error');
 
+    if (this.daveSession) {
+      this.daveSession.destroy();
+      this.daveSession = null;
+    }
+
     this.sockets.ws = null;
     this.sockets.udp = null;
   }
@@ -531,6 +560,10 @@ class VoiceConnection extends EventEmitter {
 
     if (this.sockets.ws) this.sockets.ws.shutdown();
     if (this.sockets.udp) this.sockets.udp.shutdown();
+    if (this.daveSession) {
+      this.daveSession.destroy();
+      this.daveSession = null;
+    }
 
     this.sockets.ws = new VoiceWebSocket(this);
     this.sockets.udp = new VoiceUDP(this);
@@ -573,6 +606,7 @@ class VoiceConnection extends EventEmitter {
    */
   onSessionDescription(data) {
     Object.assign(this.authentication, data);
+    this.daveSession = this.sockets.ws?.dave ?? null;
     this.status = VoiceStatus.CONNECTED;
     const ready = () => {
       clearTimeout(this.connectTimeout);

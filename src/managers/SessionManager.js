@@ -43,7 +43,7 @@ class SessionManager extends CachedManager {
    * @returns {Promise<void>}
    */
   logoutAllDevices() {
-    return this.client.api.auth.sessions.logout({
+    return this.client.api.auth.sessions.logout.post({
       data: {
         session_id_hashes: this.cache.map(session => session.id),
       },
