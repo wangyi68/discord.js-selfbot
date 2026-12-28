@@ -1,0 +1,49 @@
+'use strict';
+
+const BaseMessageComponent = require('./BaseMessageComponent');
+const { MessageComponentTypes } = require('../util/Constants');
+
+class SectionComponent extends BaseMessageComponent {
+  /**
+   * @property {TextDisplayComponent[]} [components] One to three text components
+   * @property {ThumbnailComponent|MessageButton} [accessory] A thumbnail or a button component, with a future possibility of adding more compatible components
+   */
+
+  /**
+   * @param {SectionComponent | APISectionComponent} [data={}] The data
+   * @param {Client} [client] The client constructing this component, if provided
+   */
+  constructor(data = {}, client = null) {
+    super({ type: 'SECTION' });
+
+    this.setup(data, client);
+  }
+
+  setup(data, client = null) {
+    super.setup(data);
+    /**
+     * One to three text components
+     * @type {TextDisplayComponent[]}
+     */
+    this.components = data.components?.map(c => BaseMessageComponent.create(c, client)).filter(Boolean) ?? [];
+
+    /**
+     * A thumbnail or a button component, with a future possibility of adding more compatible components
+     * @type {?(ThumbnailComponent|MessageButton)}
+     */
+    this.accessory = data.accessory ? (BaseMessageComponent.create(data.accessory, client) ?? null) : null;
+  }
+
+  /**
+   * @returns {APISectionComponent}
+   */
+  toJSON() {
+    return {
+      type: MessageComponentTypes[this.type],
+      components: this.components.filter(Boolean).map(c => c.toJSON()),
+      accessory: this.accessory?.toJSON() ?? null,
+    };
+  }
+}
+
+module.exports = SectionComponent;

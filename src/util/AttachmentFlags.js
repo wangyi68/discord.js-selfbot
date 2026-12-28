@@ -1,0 +1,52 @@
+'use strict';
+
+const BitField = require('./BitField');
+
+/**
+ * Data structure that makes it easy to interact with a {@link MessageAttachment#flags} bitfield.
+ * @extends {BitField}
+ */
+class AttachmentFlags extends BitField {}
+
+/**
+ * @name AttachmentFlags
+ * @kind constructor
+ * @memberof AttachmentFlags
+ * @param {BitFieldResolvable} [bits=0] Bit(s) to read from
+ */
+
+/* eslint-disable max-len */
+/**
+ * Numeric attachment flags. All available properties:
+ * * `IS_CLIP`
+ * * `IS_THUMBNAIL`
+ * * `IS_REMIX`
+ * * `IS_SPOILER`
+ * * `CONTAINS_EXPLICIT_CONTENT`
+ * * `IS_ANIMATED`
+ * * `CONTAINS_GORE_CONTENT`
+ * * `CONTAINS_SELF_HARM_CONTENT`
+ * @type {Object}
+ * @see {@link https://discord.com/developers/docs/resources/channel#attachment-object-attachment-structure-attachment-flags}
+ */
+AttachmentFlags.FLAGS = {
+  IS_CLIP: 1 << 0,
+  IS_THUMBNAIL: 1 << 1,
+  IS_REMIX: 1 << 2,
+  IS_SPOILER: 1 << 3,
+  CONTAINS_EXPLICIT_CONTENT: 1 << 4,
+  IS_ANIMATED: 1 << 5,
+  CONTAINS_GORE_CONTENT: 1 << 6,
+  CONTAINS_SELF_HARM_CONTENT: 1 << 7,
+};
+
+/**
+ * Data that can be resolved to give a guild attachment bitfield. This can be:
+ * * A string (see {@link AttachmentFlags.FLAGS})
+ * * A attachment flag
+ * * An instance of AttachmentFlags
+ * * An Array of AttachmentFlagsResolvable
+ * @typedef {string|number|AttachmentFlags|AttachmentFlagsResolvable[]} AttachmentFlagsResolvable
+ */
+
+module.exports = AttachmentFlags;
