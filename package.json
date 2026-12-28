@@ -79,7 +79,7 @@
     "patch-package": "^8.0.1",
     "prettier": "^3.10.3",
     "tsd": "^0.33.0",
-    "typescript": "^5.9.3",
+    "typescript": "^7.1.2",
     "typescript-eslint": "^8.77.0"
   }
 }
