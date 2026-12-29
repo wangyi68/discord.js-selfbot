@@ -388,9 +388,10 @@ class DiscordAuthWebsocket extends EventEmitter {
 
     return requestPromise
       .then(res => {
-        if (res.encrypted_token) {
-          this.token = this.#decryptPayload(res.encrypted_token).toString();
+        if (!res?.encrypted_token) {
+          throw new Error(res?.message ?? 'Failed to retrieve encrypted token from RemoteAuth login.');
         }
+        this.token = this.#decryptPayload(res.encrypted_token).toString();
         /**
          * Emitted whenever a real token is found.
          * @event DiscordAuthWebsocket#finish
@@ -399,7 +400,11 @@ class DiscordAuthWebsocket extends EventEmitter {
         this.emit(Event.FINISH, this.token);
         this.destroy();
       })
-      .catch(() => false);
+      .catch(error => {
+        this.emit(Event.ERROR, error);
+        this.destroy();
+        return false;
+      });
   }
 
   static decryptUser(payload) {

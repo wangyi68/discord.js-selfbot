@@ -1,6 +1,7 @@
 'use strict';
 
-// No longer using 2captcha since the website no longer supports hCaptcha, which Discord uses.
+// Note: Check `captcha.captcha_service` ('hcaptcha' | 'turnstile') when wiring a captcha provider.
+// 2captcha previously dropped hCaptcha support; use a provider that supports the service returned by Discord.
 const Captcha = require('2captcha');
 const Discord = require('../src/index');
 

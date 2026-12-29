@@ -7,6 +7,8 @@ const {
   TextDisplayComponent,
   FileComponent,
   ThumbnailComponent,
+  MediaGalleryComponent,
+  SeparatorComponent,
   CollapsibleComponent,
   OverflowMenuComponent,
   MenuActionItemComponent,
@@ -21,7 +23,7 @@ const {
 const client = new Client();
 
 /**
- * Recursively inspect Components V2 trees on an incoming message.
+ * Recursively inspect Components V2 trees on an incoming message (`IS_COMPONENTS_V2`).
  * @param {Array} components
  * @param {number} [depth=0]
  */
@@ -45,14 +47,24 @@ function inspectComponents(components = [], depth = 0) {
       console.log(`${indent}File: ${component.file?.url} (spoiler=${component.spoiler})`);
     } else if (component instanceof ThumbnailComponent) {
       console.log(`${indent}Thumbnail: ${component.media?.url}`);
+    } else if (component instanceof MediaGalleryComponent) {
+      console.log(`${indent}MediaGallery (${component.items.length} item(s))`);
+    } else if (component instanceof SeparatorComponent) {
+      console.log(`${indent}Separator (divider=${component.divider}, spacing=${component.spacing})`);
     } else if (component instanceof CollapsibleComponent) {
-      console.log(`${indent}Collapsible (defaultOpen=${component.defaultOpen ?? false})`);
-      inspectComponents(component.components, depth + 1);
+      console.log(`${indent}Collapsible (${component.items.length} item(s))`);
+      for (const item of component.items) {
+        console.log(`${indent}  Item: ${item.label} (expanded=${item.expanded})`);
+        inspectComponents(item.components, depth + 2);
+      }
     } else if (component instanceof OverflowMenuComponent) {
-      console.log(`${indent}OverflowMenu (customId=${component.customId})`);
-      inspectComponents(component.components, depth + 1);
+      console.log(`${indent}OverflowMenu (${component.groups.length} group(s))`);
+      for (const group of component.groups) {
+        if (group.label) console.log(`${indent}  Group: ${group.label}`);
+        inspectComponents(group.components, depth + 2);
+      }
     } else if (component instanceof MenuActionItemComponent) {
-      console.log(`${indent}MenuActionItem: ${component.label} (customId=${component.customId})`);
+      console.log(`${indent}MenuActionItem: ${component.label} (customId=${component.customId ?? component.url})`);
     } else if (component?.components) {
       inspectComponents(component.components, depth + 1);
     }

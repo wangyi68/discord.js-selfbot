@@ -1,6 +1,6 @@
 'use strict';
 
-// Showcase of 2026 Discord API features added in discord.js-selfbot-v13.
+// Showcase of 2025–2026 Discord API features in @wangyi209/discord.js-selfbot.
 
 const fs = require('fs');
 const { Client } = require('../src/index');
@@ -10,18 +10,19 @@ const client = new Client();
 client.on('ready', async () => {
   console.log(`${client.user.username} is ready!`);
 
-  // 1. User#fetchProfile() -> UserProfile
+  // 1. User#fetchProfile() -> UserProfile (GET /users/:id/profile)
   const user = await client.users.fetch('user_id');
   const profile = await user.fetchProfile({
-    guildId: 'guild_id', // optional
+    guild: 'guild_id', // optional GuildResolvable for guild member profile data
     withMutualGuilds: true,
     withMutualFriends: true,
+    withMutualFriendsCount: true,
   });
   console.log('Profile bio:', profile.userProfile?.bio);
   console.log('Nitro type:', profile.premiumType);
   console.log('Mutual friends:', profile.mutualFriendsCount);
 
-  // 2. GuildMemberManager#search() structured /members-search
+  // 2. GuildMemberManager#search() structured POST /guilds/:id/members-search
   const guild = client.guilds.cache.get('guild_id');
   if (guild) {
     const members = await guild.members.search({
@@ -30,7 +31,7 @@ client.on('ready', async () => {
       andQuery: {
         role_ids: { and_query: ['role_id'] },
       },
-      sort: 'JOINED_AT_DESC',
+      sort: 1, // Numeric sort order for POST /guilds/:id/members-search
     });
     console.log(`Found ${members.size} matching member(s)`);
   }
@@ -59,14 +60,14 @@ client.on('ready', async () => {
     console.log('Target users:', targetUsers, 'Job status:', jobStatus);
   }
 
-  // 5. DMChannel#stopRinging()
+  // 5. DMChannel#stopRinging() / GroupDMChannel#stopRinging()
   const dmChannel = client.channels.cache.get('dm_channel_id');
   if (dmChannel?.type === 'DM' || dmChannel?.type === 'GROUP_DM') {
     await dmChannel.stopRinging();
     console.log('Stopped ringing in call.');
   }
 
-  // 6. MessageManager#fetchPinned() (uses GET /channels/:id/messages/pins)
+  // 6. MessageManager#fetchPinned() (uses GET /channels/:id/messages/pins, up to 50 items)
   const textChannel = client.channels.cache.get('text_channel_id');
   if (textChannel?.messages) {
     const pinned = await textChannel.messages.fetchPinned();
@@ -74,7 +75,8 @@ client.on('ready', async () => {
   }
 
   // 7. BillingManager#cancelSubscription()
-  // Caution: this actually cancels the specified subscription on the account.
+  // Caution: cancels the specified subscription on the account. Pass matching expectedInvoicePrice /
+  // expectedRenewalPrice (in smallest currency unit) when Discord requires non-zero price confirmation.
   // await client.billing.cancelSubscription('subscription_id', { currency: 'usd' });
 });
 

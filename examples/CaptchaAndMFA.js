@@ -7,10 +7,11 @@ const client = new Client({
   captchaRetryLimit: 3,
 
   // Called automatically when Discord responds with captcha-required / incorrect-captcha.
-  // Replace the stub below with your captcha solving provider (e.g. 2captcha, CapSolver, etc.).
+  // Replace the stub below with your captcha solving provider (e.g. CapSolver, 2Captcha, etc.).
+  // Check `captcha.captcha_service` because Discord may return 'hcaptcha' or 'turnstile'.
   captchaSolver: async (captcha, userAgent) => {
     console.log('Captcha required:', {
-      service: captcha.captcha_service,
+      service: captcha.captcha_service, // 'hcaptcha' | 'turnstile'
       sitekey: captcha.captcha_sitekey,
       rqdata: captcha.captcha_rqdata,
       rqtoken: captcha.captcha_rqtoken,
@@ -18,7 +19,11 @@ const client = new Client({
       userAgent,
     });
 
-    // Return the solved captcha token string from your provider
+    if (captcha.captcha_service === 'turnstile') {
+      // Solve Cloudflare Turnstile using `captcha.captcha_sitekey` and return the token string
+    }
+
+    // Solve hCaptcha using `captcha.captcha_sitekey` (and `captcha.captcha_rqdata`) and return the token string
     throw new Error('Replace captchaSolver with your provider implementation.');
   },
 

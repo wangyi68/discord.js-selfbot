@@ -1,6 +1,7 @@
 'use strict';
 
 // Discord Social SDK OAuth2 RPC example (uses an OAuth2 Bearer token, no user account token required).
+// Requires an application with the PUBLIC_OAUTH2_CLIENT flag enabled.
 
 const { OAuth2RPCClient, RichPresence, SpotifyRPC } = require('../src/index');
 

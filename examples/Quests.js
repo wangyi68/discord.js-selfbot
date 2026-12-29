@@ -42,6 +42,11 @@ client.on('ready', async () => {
     console.log(`Enrolled in quest: ${quest.name ?? quest.id}`);
   }
 
+  // Supported task types in complete():
+  // WATCH_VIDEO, WATCH_VIDEO_ON_MOBILE, PLAY_ON_DESKTOP, PLAY_ON_XBOX,
+  // PLAY_ON_PLAYSTATION, PLAY_ACTIVITY, ACHIEVEMENT_IN_ACTIVITY.
+  // STREAM_ON_DESKTOP, PLAY_ON_DESKTOP_V2, and ACHIEVEMENT_IN_GAME are not supported in Node.js.
+  // Note: claimReward() does not perform any CAPTCHA solving.
   // Support cancelling completion via AbortController
   const controller = new AbortController();
   process.once('SIGINT', () => controller.abort());

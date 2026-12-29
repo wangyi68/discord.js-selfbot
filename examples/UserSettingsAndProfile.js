@@ -8,6 +8,7 @@ client.on('ready', async () => {
   console.log(`${client.user.username} is ready!`);
 
   // --- Read-only profile & friend-invite checks ---
+  // Note: Free monthly burst credits have been largely phased out (Super Reactions are a Nitro perk).
   const burstCredits = await client.user.fetchBurstCredit();
   console.log('Super Reaction burst credits:', burstCredits);
 
@@ -23,6 +24,8 @@ client.on('ready', async () => {
   // await client.user.setAboutMe('Hello from discord.js-selfbot!');
   // await client.user.setPronouns('they/them');
   // await client.user.setAccentColor('#5865F2');
+  // Note: Discord removed the HypeSquad UI/quiz in late 2025–2026; setHypeSquad() still calls
+  // the legacy undocumented POST/DELETE /hypesquad/online endpoint.
   // await client.user.setHypeSquad('HOUSE_BRILLIANCE'); // HOUSE_BRAVERY | HOUSE_BRILLIANCE | HOUSE_BALANCE | 0 (LEAVE)
 
   // Create a friend invite (default maxAge: 604800, maxUses: 1)
@@ -31,7 +34,8 @@ client.on('ready', async () => {
   // await client.user.revokeAllFriendInvites();
 
   // --- Client Settings (ClientUserSettingManager) ---
-  // await client.settings.setTheme('dark'); // 'dark' | 'light'
+  // Note: Uses legacy JSON /users/@me/settings rather than protobuf /users/@me/settings-proto/1.
+  // await client.settings.setTheme('onyx'); // 'dark' | 'light' | 'ash' | 'darker' | 'onyx'
   // await client.settings.toggleCompactMode();
   // await client.settings.setCustomStatus({
   //   text: 'Coding...',
@@ -39,6 +43,7 @@ client.on('ready', async () => {
   //   emoji: '💻',
   //   expires: Date.now() + 3600_000, // optional timestamp in ms
   // });
+  // await client.settings.setCustomStatus(null); // Clear custom status
   // await client.settings.addRestrictedGuild('guild_id');
   // await client.settings.removeRestrictedGuild('guild_id');
 

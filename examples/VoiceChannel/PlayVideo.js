@@ -1,3 +1,5 @@
+'use strict';
+
 /*
 Credit: https://github.com/dank074/Discord-video-stream
 The use of video streaming in this library is an incomplete implementation with many bugs, primarily aimed at lazy users.
@@ -18,18 +20,21 @@ Please use the @dank074/discord-video-stream library for the best support.
 /*
 Install:
 - An Opus library: @discordjs/opus or opusscript
-- An encryption packages:
+- An AEAD encryption package (for aead_xchacha20_poly1305_rtpsize; AES-256-GCM uses built-in Node crypto when available):
   + sodium (best performance)
   + libsodium-wrappers
   + @stablelib/xchacha20poly1305
-- (Optional, for DAVE E2EE) @snazzah/davey
+- @snazzah/davey (required since March 1, 2026 for DAVE E2EE on non-stage channels to avoid close code 4017)
 - ffmpeg (install and add to your system environment)
+
+Note: Only `VP8` and `H264` are supported by `videoCodec` (`VP9`, `H265`, and `AV1` are not supported).
+Video DAVE E2EE in `AnnexBDispatcher` encrypts per raw NALU prior to FU-A fragmentation.
 */
 
 const { Client } = require('../../src/index');
 const client = new Client();
 
-client.on('ready', async client => {
+client.on('ready', async () => {
   console.log(`${client.user.username} is ready!`);
   const channel = client.channels.cache.get('voice_channel');
   const connection = await client.voice.joinChannel(channel, {

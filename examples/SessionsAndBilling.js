@@ -12,7 +12,9 @@ client.on('ready', async () => {
   console.log(`Active sessions: ${sessions.size}`);
   console.log('Current session:', client.sessions.currentSession);
 
-  // Caution: logs out all other/remote sessions!
+  // Caution: logs out a single session or all cached sessions (chunked in batches of 64).
+  // const otherSession = sessions.find(s => s.id !== client.sessions.currentSession?.id);
+  // if (otherSession) await otherSession.logout();
   // await client.sessions.logoutAllDevices();
 
   // --- Billing (BillingManager) ---
@@ -26,11 +28,14 @@ client.on('ready', async () => {
   console.log('Current subscriptions:', subscriptions.size);
 
   // Caution: cancels the specified subscription on the account!
+  // Pass expectedInvoicePrice / expectedRenewalPrice in the smallest currency unit (e.g. cents) if non-zero.
   // await client.billing.cancelSubscription('subscription_id', { currency: 'usd' });
 
   // --- Gift / Nitro redeem ---
   // Caution: attempts to redeem a real gift code on the account.
+  // Accepts a full URL (discord.gift/<code>, discord.com/gifts/<code>) or a raw 16–25 char alphanumeric code.
   // await client.redeemNitro('https://discord.gift/<code>', 'channel_id');
+  // await client.redeemNitro('<code>', 'channel_id');
 });
 
 client.login('token');

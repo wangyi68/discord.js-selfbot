@@ -1,3 +1,5 @@
+'use strict';
+
 const { Client, RichPresence, CustomStatus, SpotifyRPC } = require('../src/index');
 const client = new Client();
 
