@@ -1171,7 +1171,7 @@ class Message extends Base {
    */
   selectMenu(menu, values = []) {
     let selectMenu = menu;
-    if (/[0-4]/.test(menu)) {
+    if (typeof menu === 'number' || /^[0-4]$/.test(menu)) {
       selectMenu = this.components[menu]?.components[0];
     } else if (typeof menu == 'string') {
       selectMenu = this.components
@@ -1183,6 +1183,7 @@ class Message extends Base {
             !b.disabled,
         );
     }
+    if (!selectMenu) throw new RangeError('[SELECT_MENU_NOT_FOUND] Select menu not found');
     if (values.length < selectMenu.minValues) {
       throw new RangeError(`[SELECT_MENU_MIN_VALUES] The minimum number of values is ${selectMenu.minValues}`);
     }

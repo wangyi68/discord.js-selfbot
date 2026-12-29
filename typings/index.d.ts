@@ -5156,8 +5156,8 @@ export class ClientUserSettingManager extends BaseManager {
   public fetch(): Promise<this>;
   public edit(data: Partial<RawUserSettingsData>): Promise<this>;
   public toggleCompactMode(): Promise<this>;
-  public setTheme(value: 'dark' | 'light'): Promise<this>;
-  public setCustomStatus(value?: CustomStatusOption | CustomStatus): Promise<this>;
+  public setTheme(value: 'dark' | 'light' | 'ash' | 'darker' | 'onyx'): Promise<this>;
+  public setCustomStatus(value?: CustomStatusOption | CustomStatus | null): Promise<this>;
   public restrictedGuilds(status: boolean): Promise<void>;
   public addRestrictedGuild(guildId: GuildResolvable): Promise<void>;
   public removeRestrictedGuild(guildId: GuildResolvable): Promise<void>;

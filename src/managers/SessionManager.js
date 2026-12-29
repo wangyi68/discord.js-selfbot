@@ -42,12 +42,17 @@ class SessionManager extends CachedManager {
    * Logout all client (remote).
    * @returns {Promise<void>}
    */
-  logoutAllDevices() {
-    return this.client.api.auth.sessions.logout.post({
-      data: {
-        session_id_hashes: this.cache.map(session => session.id),
-      },
-    });
+  async logoutAllDevices() {
+    const hashes = this.cache.map(session => session.id);
+    if (!hashes.length) return;
+    for (let i = 0; i < hashes.length; i += 64) {
+      // eslint-disable-next-line no-await-in-loop
+      await this.client.api.auth.sessions.logout.post({
+        data: {
+          session_id_hashes: hashes.slice(i, i + 64),
+        },
+      });
+    }
   }
 
   /**

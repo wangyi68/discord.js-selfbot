@@ -250,13 +250,13 @@ class ClientUserSettingManager extends BaseManager {
   }
   /**
    * Discord Theme
-   * @param {string} value Theme to set (dark | light)
+   * @param {string} value Theme to set (dark | light | ash | darker | onyx)
    * @returns {Promise<this>}
    */
   setTheme(value) {
-    const validValues = ['dark', 'light'];
+    const validValues = ['dark', 'light', 'ash', 'darker', 'onyx'];
     if (!validValues.includes(value)) {
-      throw new TypeError('INVALID_TYPE', 'value', 'dark | light', true);
+      throw new TypeError('INVALID_TYPE', 'value', 'dark | light | ash | darker | onyx', true);
     }
     return this.edit({ theme: value });
   }
@@ -276,7 +276,7 @@ class ClientUserSettingManager extends BaseManager {
    * @returns {Promise<this>}
    */
   setCustomStatus(options) {
-    if (typeof options !== 'object') {
+    if (!options || typeof options !== 'object') {
       return this.edit({ custom_status: null });
     } else if (options instanceof CustomStatus) {
       options = options.toJSON();
@@ -324,8 +324,9 @@ class ClientUserSettingManager extends BaseManager {
         }
         data.expires_at = new Date(options.expires).toISOString();
       }
-      if (['online', 'idle', 'dnd', 'invisible'].includes(options.status)) this.edit({ status: options.status });
-      return this.edit({ custom_status: data });
+      const payload = { custom_status: data };
+      if (['online', 'idle', 'dnd', 'invisible'].includes(options.status)) payload.status = options.status;
+      return this.edit(payload);
     }
   }
 

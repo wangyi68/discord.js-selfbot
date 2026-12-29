@@ -712,13 +712,13 @@ class Client extends BaseClient {
    */
   redeemNitro(nitro, channel, paymentSourceId) {
     if (typeof nitro !== 'string') throw new Error('INVALID_NITRO');
+    const trimmed = nitro.trim();
     const nitroCode =
-      nitro.match(/(discord.gift|discord.com|discordapp.com\/gifts)\/(\w{16,25})/) ||
-      nitro.match(/(discord\.gift\/|discord\.com\/gifts\/|discordapp\.com\/gifts\/)(\w+)/);
+      trimmed.match(/(?:discord\.gift|discord(?:app)?\.com\/gifts)\/([A-Za-z0-9]+)/i)?.[1] ??
+      (trimmed.match(/^[A-Za-z0-9]{16,25}$/) ? trimmed : null);
     if (!nitroCode) return false;
-    const code = nitroCode[2];
     channel = this.channels.resolveId(channel);
-    return this.api.entitlements['gift-codes'](code).redeem.post({
+    return this.api.entitlements['gift-codes'](nitroCode).redeem.post({
       auth: true,
       data: { channel_id: channel || null, payment_source_id: paymentSourceId || null },
     });
