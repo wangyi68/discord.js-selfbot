@@ -340,12 +340,16 @@ class DiscordAuthWebsocket extends EventEmitter {
    */
   generateQR() {
     if (!this.#fingerprint) return;
-    require('qrcode').toString(this.AuthURL, { type: 'utf8', errorCorrectionLevel: 'L' }, (err, url) => {
-      if (err) {
-        //
-      }
-      console.log(url);
-    });
+    require('qrcode').toString(
+      this.AuthURL,
+      { type: 'terminal', small: true, errorCorrectionLevel: 'L' },
+      (err, url) => {
+        if (err) {
+          //
+        }
+        console.log(url);
+      },
+    );
   }
 
   #findRealToken() {
