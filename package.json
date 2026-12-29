@@ -79,7 +79,7 @@
     "@discordjs/docgen": "^0.12.1",
     "@eslint/js": "^10.0.1",
     "@types/debug": "^4.1.13",
-    "@types/node": "^22.20.8",
+    "@types/node": "^26.6.12",
     "@types/ws": "^8.18.2",
     "eslint": "^10.17.0",
     "eslint-config-prettier": "^10.2.0",
