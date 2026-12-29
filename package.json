@@ -1,6 +1,6 @@
 {
   "name": "@wangyi209/discord.js-selfbot",
-  "version": "3.7.1",
+  "version": "3.7.2",
   "description": "An unofficial discord.js fork for creating selfbots",
   "repository": {
     "type": "git",
